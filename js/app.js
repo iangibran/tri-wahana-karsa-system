@@ -533,6 +533,13 @@
       sesi.set({ peran: bagian[0] === 'direksi' ? 'direksi' : 'pengawas', pin: 'contoh', nama: 'Contoh',
         proyek: [{ id: 'CTH', nama: 'Proyek CONTOH (bukan data nyata)', lokasi: 'Lokasi contoh', mulai: new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10) }] });
     }
+    // tandai menu yang aktif (sidebar dan tab bawah)
+    const menuAktif = bagian[0] === 'lapangan' || bagian[0] === 'masuk' && bagian[1] !== 'direksi' ? 'lapangan'
+      : bagian[0] === 'direksi' || bagian[0] === 'masuk' ? 'direksi' : null;
+    document.querySelectorAll('[data-menu]').forEach((a) => {
+      if (a.dataset.menu === menuAktif) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
     if (bagian[0] === '' ) return beranda();
     if (bagian[0] === 'masuk') return masuk(bagian[1] === 'direksi' ? 'direksi' : 'pengawas');
     if (bagian[0] === 'lapangan') {

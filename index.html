@@ -2,33 +2,47 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1f2a44">
-  <title>Tri Wahana Karsa – Laporan Proyek</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Laporan Proyek · Tri Wahana Karsa</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a href="#/" class="brand" aria-label="Kembali ke beranda">
-      <span class="brand-co">Tri Wahana Karsa</span>
-      <span class="brand-app">Laporan Proyek</span>
-    </a>
-    <button type="button" class="btn-ghost" id="btn-keluar" hidden>Keluar</button>
-  </header>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navigasi utama">
+      <a href="#/" class="logo" aria-label="Beranda">
+        <span class="logo-mark" aria-hidden="true">TWK</span>
+        <span class="logo-teks">
+          <strong>Laporan Proyek</strong>
+          <small>Tri Wahana Karsa</small>
+        </span>
+      </a>
+      <nav class="menu" aria-label="Menu">
+        <a href="#/masuk/lapangan" data-menu="lapangan"><span class="menu-ikon" aria-hidden="true">01</span>Isi progres</a>
+        <a href="#/masuk/direksi" data-menu="direksi"><span class="menu-ikon" aria-hidden="true">02</span>Ringkasan</a>
+      </nav>
+      <button type="button" class="btn-keluar" id="btn-keluar" hidden>Keluar</button>
+    </aside>
 
-  <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+    <div class="konten">
+      <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
 
-  <main id="layar" class="layar" tabindex="-1" aria-live="polite">
-    <p class="muat awal">Membuka aplikasi…</p>
-    <noscript>
-      <div class="card kosong"><strong>JavaScript belum aktif</strong>
-        <p>Aplikasi ini memerlukan JavaScript. Buka dengan Chrome, Edge, atau Safari, dan pastikan JavaScript diizinkan.</p></div>
-    </noscript>
-  </main>
+      <main id="layar" class="layar" tabindex="-1" aria-live="polite">
+        <p class="muat awal">Membuka aplikasi…</p>
+        <noscript>
+          <div class="card kosong"><strong>JavaScript belum aktif</strong>
+            <p>Aplikasi ini memerlukan JavaScript. Buka dengan Chrome, Edge, atau Safari.</p></div>
+        </noscript>
+      </main>
 
-  <footer class="footer">
-    <span id="footer-info"></span>
-  </footer>
+      <footer class="footer"><span id="footer-info"></span></footer>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="Navigasi cepat">
+    <a href="#/masuk/lapangan" data-menu="lapangan"><span aria-hidden="true">01</span>Progres</a>
+    <a href="#/masuk/direksi" data-menu="direksi"><span aria-hidden="true">02</span>Ringkasan</a>
+  </nav>
 
   <script src="config.js"></script>
   <script src="js/domain.js"></script>
