@@ -72,8 +72,9 @@
     pesan(null);
     btnKeluar.hidden = !sesi.get();
     tampil(
-      h('h1', { text: 'Selamat datang' }),
-      h('p', { class: 'muted', text: 'Pilih sesuai pekerjaan Anda hari ini.' }),
+      h('div', { class: 'hero' },
+        h('h1', { text: 'Selamat datang' }),
+        h('p', { text: 'Pilih sesuai pekerjaan Anda hari ini.' })),
       MODE_CONTOH ? h('div', { class: 'banner warn', text: 'Mode pratinjau: data di layar ini adalah CONTOH, bukan data proyek.' }) : null,
       h('div', { class: 'pilihan' },
         h('a', { href: '#/masuk/lapangan' },
