@@ -369,6 +369,7 @@
     tampil(
       h('h1', { text: 'Ringkasan proyek' }),
       h('p', { class: 'muted kecil', text: 'Halo, ' + (s.nama || '') + '. Data diperbarui: ' + (data.diperbarui || '-') }),
+      h('button', { class: 'btn btn-sekunder', type: 'button', style: 'max-width:260px;margin-bottom:14px', onclick: () => formTambahProyekRab(), text: '+ Tambah proyek' }),
       h('div', { class: 'filter' },
         h('div', { class: 'field' }, h('label', { for: 'pilih-proyek', text: 'Proyek' }), pilih),
       ),
@@ -382,9 +383,311 @@
     gambar();
   }
 
+  /** Formulir tambah proyek baru (hanya direksi). Menyimpan satu baris ke sheet PROYEK. */
+  function formTambahProyek() {
+    pesan(null);
+    const f = {
+      id: h('input', { type: 'text', id: 'tp-id', maxlength: '6', placeholder: 'Contoh: MNB', autocomplete: 'off' }),
+      nama: h('input', { type: 'text', id: 'tp-nama', placeholder: 'Nama pekerjaan' }),
+      lokasi: h('input', { type: 'text', id: 'tp-lokasi', placeholder: 'Lokasi proyek' }),
+      kota: h('input', { type: 'text', id: 'tp-kota', placeholder: 'Kota tanda tangan' }),
+      mulai: h('input', { type: 'date', id: 'tp-mulai' }),
+      minggu: h('input', { type: 'number', id: 'tp-minggu', min: '1', placeholder: 'Jumlah minggu' }),
+      nilai: h('input', { type: 'number', id: 'tp-nilai', min: '0', placeholder: 'Nilai kontrak (Rp)' }),
+    };
+    const galat = h('p', { class: 'pesan-galat', role: 'alert' });
+    const tombol = h('button', { class: 'btn btn-besar', type: 'submit', text: 'Simpan proyek' });
+    const form = h('form', { class: 'card', novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        galat.textContent = '';
+        tombol.disabled = true;
+        tombol.textContent = 'Menyimpan…';
+        try {
+          const hasil = await panggil('tambahProyek', { pin: sesi.get().pin, proyek: {
+            id: f.id.value, nama: f.nama.value, lokasi: f.lokasi.value, kota: f.kota.value,
+            mulai: f.mulai.value, minggu: f.minggu.value, nilai: f.nilai.value } });
+          pesan('ok', 'Proyek ' + hasil.id + ' sudah ditambahkan.');
+          direksi();
+        } catch (err) {
+          galat.textContent = API.pesanGalat(err);
+          tombol.disabled = false;
+          tombol.textContent = 'Simpan proyek';
+        }
+      } },
+      h('div', { class: 'field' }, h('label', { for: 'tp-id', text: 'ID proyek (2–6 huruf/angka)' }), f.id),
+      h('div', { class: 'field' }, h('label', { for: 'tp-nama', text: 'Nama pekerjaan' }), f.nama),
+      h('div', { class: 'field' }, h('label', { for: 'tp-lokasi', text: 'Lokasi' }), f.lokasi),
+      h('div', { class: 'field' }, h('label', { for: 'tp-kota', text: 'Kota tanda tangan' }), f.kota),
+      h('div', { class: 'field' }, h('label', { for: 'tp-mulai', text: 'Tanggal mulai minggu 1' }), f.mulai),
+      h('div', { class: 'field' }, h('label', { for: 'tp-minggu', text: 'Jumlah minggu' }), f.minggu),
+      h('div', { class: 'field' }, h('label', { for: 'tp-nilai', text: 'Nilai kontrak (Rp)' }), f.nilai),
+      galat, tombol);
+    tampil(h('h1', { text: 'Tambah proyek' }), kembali('#/direksi', '← Ringkasan'), form);
+  }
+
+  /** Memuat pembaca Excel (SheetJS) dari cdnjs sekali saja. */
+  let xlsxSiap = null;
+  function muatXlsx() {
+    if (xlsxSiap) return xlsxSiap;
+    xlsxSiap = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = () => resolve(window.XLSX);
+      s.onerror = () => { xlsxSiap = null; reject(new Error('Pembaca Excel belum bisa dimuat. Coba lagi.')); };
+      document.head.appendChild(s);
+    });
+    return xlsxSiap;
+  }
+
+  /** Membaca sheet RAB: bagian (I, II…), sub bagian (A, B…), dan item (NO, URAIAN, VOL, HARGA SATUAN, JUMLAH). */
+  function bacaRab(buffer, XLSX) {
+    const wb = XLSX.read(buffer, { type: 'array' });
+    const nama = wb.SheetNames.find((n) => n.trim().toUpperCase() === 'RAB') || wb.SheetNames[0];
+    const baris = XLSX.utils.sheet_to_json(wb.Sheets[nama], { header: 1, defval: '' });
+    let noBagian = '', bagian = '', kodeSub = '', subBagian = '';
+    const items = [];
+    baris.forEach((r) => {
+      const a = String(r[0]).trim();
+      const b = String(r[1]).trim();
+      const e = r[4];
+      const hargaFaktor = r[7];
+      const jumlah = r[8];
+      if (/^(I|II|III|IV|V|VI|VII|VIII|IX|X)$/.test(a) && b && (e === '' || e === undefined)) {
+        noBagian = a; bagian = b; kodeSub = ''; subBagian = ''; return;
+      }
+      if (/^[A-Z]$/.test(a) && b && (e === '' || e === undefined)) {
+        kodeSub = a; subBagian = b; return;
+      }
+      if (/^\d+$/.test(a) && b && typeof hargaFaktor === 'number' && typeof jumlah === 'number' && jumlah > 0) {
+        items.push({ noBagian, bagian, kodeSub, subBagian, no: a, uraian: b, jumlah });
+      }
+    });
+    const total = items.reduce((s, it) => s + it.jumlah, 0);
+    return { items, total };
+  }
+
+  function tampilPratinjauRab(wadah, rab) {
+    const per = {};
+    rab.items.forEach((it) => {
+      const k = it.noBagian + ' · ' + it.bagian;
+      per[k] = (per[k] || 0) + it.jumlah;
+    });
+    wadah.style.display = '';
+    wadah.replaceChildren(
+      h('h3', { text: 'Pratinjau RAB' }),
+      h('p', { class: 'kecil', text: rab.items.length + ' item · Total RAB Rp ' + Math.round(rab.total).toLocaleString('id-ID') }),
+      h('ul', { class: 'kecil' }, Object.entries(per).map(([k, v]) =>
+        h('li', { text: k + ' — ' + (v / rab.total * 100).toFixed(2) + '%' }))));
+  }
+
+  /** Formulir tambah proyek dengan unggah RAB Excel (bobot dihitung dari RAB). */
+  function formTambahProyekRab() {
+    pesan(null);
+    let rab = null;
+    const f = {
+      id: h('input', { type: 'text', id: 'tp-id', maxlength: '6', placeholder: 'Contoh: MNB', autocomplete: 'off' }),
+      nama: h('input', { type: 'text', id: 'tp-nama', placeholder: 'Nama pekerjaan' }),
+      lokasi: h('input', { type: 'text', id: 'tp-lokasi', placeholder: 'Lokasi proyek' }),
+      kota: h('input', { type: 'text', id: 'tp-kota', placeholder: 'Kota tanda tangan' }),
+      mulai: h('input', { type: 'date', id: 'tp-mulai' }),
+      minggu: h('input', { type: 'number', id: 'tp-minggu', min: '1', placeholder: 'Jumlah minggu' }),
+      nilai: h('input', { type: 'number', id: 'tp-nilai', min: '0', placeholder: 'Kosongkan: pakai total RAB' }),
+    };
+    const berkas = h('input', { type: 'file', id: 'tp-rab', accept: '.xlsx,.xls', 'aria-label': 'Unggah RAB Excel' });
+    const status = h('p', { class: 'kecil muted', 'aria-live': 'polite' });
+    const pratinjau = h('div', { class: 'card', style: 'display:none;margin-top:12px' });
+    const galat = h('p', { class: 'pesan-galat', role: 'alert' });
+    const tombol = h('button', { class: 'btn btn-besar', type: 'submit', text: 'Simpan proyek' });
+    berkas.addEventListener('change', async () => {
+      const file = berkas.files && berkas.files[0];
+      if (!file) return;
+      galat.textContent = '';
+      status.textContent = 'Membaca RAB…';
+      try {
+        const XLSX = await muatXlsx();
+        const buffer = await file.arrayBuffer();
+        rab = bacaRab(buffer, XLSX);
+        if (!rab.items.length) throw new Error('Tidak menemukan item di sheet RAB. Periksa format berkas.');
+        status.textContent = 'RAB terbaca: ' + rab.items.length + ' item.';
+        tampilPratinjauRab(pratinjau, rab);
+      } catch (err) {
+        rab = null;
+        status.textContent = '';
+        pratinjau.style.display = 'none';
+        galat.textContent = err.message;
+      }
+    });
+    const form = h('form', { class: 'card', novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        galat.textContent = '';
+        if (!rab) { galat.textContent = 'Unggah RAB Excel dulu.'; return; }
+        tombol.disabled = true;
+        tombol.textContent = 'Menyimpan…';
+        try {
+          const hasil = await panggil('tambahProyekRab', {
+            pin: sesi.get().pin,
+            proyek: {
+              id: f.id.value, nama: f.nama.value, lokasi: f.lokasi.value, kota: f.kota.value,
+              mulai: f.mulai.value, minggu: f.minggu.value, nilai: f.nilai.value || String(Math.round(rab.total)),
+            },
+            items: rab.items.map((it) => ({
+              noBagian: it.noBagian, bagian: it.bagian, kodeSub: it.kodeSub, subBagian: it.subBagian,
+              no: it.no, uraian: it.uraian, bobot: it.jumlah / rab.total * 100,
+            })),
+          });
+          pesan('ok', 'Proyek ' + hasil.id + ' ditambahkan dengan ' + hasil.items + ' item RAB.');
+          direksi();
+        } catch (err) {
+          galat.textContent = API.pesanGalat(err);
+          tombol.disabled = false;
+          tombol.textContent = 'Simpan proyek';
+        }
+      } },
+      h('div', { class: 'field' }, h('label', { for: 'tp-id', text: 'ID proyek (2–6 huruf/angka)' }), f.id),
+      h('div', { class: 'field' }, h('label', { for: 'tp-nama', text: 'Nama pekerjaan' }), f.nama),
+      h('div', { class: 'field' }, h('label', { for: 'tp-lokasi', text: 'Lokasi' }), f.lokasi),
+      h('div', { class: 'field' }, h('label', { for: 'tp-kota', text: 'Kota tanda tangan' }), f.kota),
+      h('div', { class: 'field' }, h('label', { for: 'tp-mulai', text: 'Tanggal mulai minggu 1' }), f.mulai),
+      h('div', { class: 'field' }, h('label', { for: 'tp-minggu', text: 'Jumlah minggu' }), f.minggu),
+      h('div', { class: 'field' }, h('label', { for: 'tp-nilai', text: 'Nilai kontrak (Rp)' }), f.nilai),
+      h('div', { class: 'field' }, h('label', { for: 'tp-rab', text: 'RAB (Excel)' }), berkas, status),
+      pratinjau, galat, tombol);
+    tampil(h('h1', { text: 'Tambah proyek' }), kembali('#/direksi', '← Ringkasan'), form);
+  }
+
   function kpi(lbl, nilai, ket, nada) {
     return h('div', { class: 'kpi ' + (nada || '') },
       h('div', { class: 'lbl', text: lbl }), h('div', { class: 'nilai', text: nilai }), h('div', { class: 'ket', text: ket || '' }));
+  }
+
+  /** Memuat pdf.js dari cdnjs sekali saja (dipakai untuk menggambar PDF ke canvas). */
+  let pdfjsSiap = null;
+  function muatPdfJs() {
+    if (pdfjsSiap) return pdfjsSiap;
+    const basis = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    pdfjsSiap = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = basis + 'pdf.min.js';
+      s.onload = () => {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = basis + 'pdf.worker.min.js';
+        resolve(window.pdfjsLib);
+      };
+      s.onerror = () => { pdfjsSiap = null; reject(new Error('Pemutar PDF belum bisa dimuat. Coba lagi.')); };
+      document.head.appendChild(s);
+    });
+    return pdfjsSiap;
+  }
+
+  /** Menampilkan PDF dari data base64 sebagai halaman gambar. */
+  async function tampilkanPdf(hasil, lebarMaks) {
+    const lib = await muatPdfJs();
+    const biner = Uint8Array.from(atob(hasil.base64), (c) => c.charCodeAt(0));
+    const doc = await lib.getDocument({ data: biner }).promise;
+    const lebar = Math.min(Math.max(lebarMaks || 600, 280), 900);
+    const halaman = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const vp0 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: lebar / vp0.width });
+      const canvas = h('canvas', { class: 'pdf-halaman', width: Math.floor(vp.width), height: Math.floor(vp.height),
+        'aria-label': 'Halaman ' + i + ' dari ' + doc.numPages });
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      halaman.push(canvas);
+    }
+    return [h('p', { class: 'kecil', text: hasil.nama + ' · ' + doc.numPages + ' halaman' }), h('div', { class: 'pdf-wadah' }, halaman)];
+  }
+
+  /** Membaca berkas yang dipilih sebagai teks base64 (tanpa awalan data:). */
+  function bacaBase64(berkas) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1] || '');
+      r.onerror = () => reject(new Error('Berkas tidak bisa dibaca.'));
+      r.readAsDataURL(berkas);
+    });
+  }
+
+  /** Kartu dokumen: kontrak dan RAB, masing-masing bisa dilihat atau diunggah ulang (PDF). */
+  function kartuDokumenLengkap(p) {
+    function bagian(judul, aksiLihat, jenis) {
+      const area = h('div', { class: 'kecil muted', 'aria-live': 'polite' });
+      const idInput = 'unggah-' + jenis + '-' + p.id;
+      const tombolLihat = h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Lihat ' + judul + ' (PDF)' });
+      tombolLihat.addEventListener('click', async () => {
+        tombolLihat.disabled = true;
+        area.textContent = 'Memuat dokumen…';
+        try {
+          const hasil = await panggil(aksiLihat, { pin: sesi.get().pin, pid: p.id });
+          area.replaceChildren(...(await tampilkanPdf(hasil, layar.clientWidth - 64)));
+        } catch (err) {
+          area.textContent = API.pesanGalat(err);
+        }
+        tombolLihat.disabled = false;
+      });
+      const input = h('input', { type: 'file', accept: 'application/pdf', id: idInput, class: 'sr-only', 'aria-label': 'Pilih PDF ' + judul });
+      input.addEventListener('change', async () => {
+        const berkas = input.files && input.files[0];
+        if (!berkas) return;
+        if (berkas.type !== 'application/pdf' && !/\.pdf$/i.test(berkas.name)) { area.textContent = 'Hanya berkas PDF yang bisa diunggah.'; input.value = ''; return; }
+        if (berkas.size > 15 * 1024 * 1024) { area.textContent = 'Berkas terlalu besar (maks 15 MB).'; input.value = ''; return; }
+        area.textContent = 'Mengunggah ' + berkas.name + '…';
+        try {
+          const base64 = await bacaBase64(berkas);
+          await panggil('unggah', { pin: sesi.get().pin, pid: p.id, jenis: jenis, nama: berkas.name, base64: base64 });
+          area.textContent = judul + ' tersimpan. Tekan "Lihat" untuk membukanya.';
+        } catch (err) {
+          area.textContent = API.pesanGalat(err);
+        }
+        input.value = '';
+      });
+      const tombolUnggah = h('label', { class: 'btn btn-sekunder', for: idInput, text: 'Unggah ' + judul + ' (PDF)' });
+      return h('div', { class: 'dok-bagian' },
+        h('h3', { text: judul }),
+        h('div', { class: 'dok-tombol' }, tombolLihat, tombolUnggah, input),
+        area);
+    }
+    return h('div', { class: 'card' },
+      h('p', { class: 'kecil muted', text: 'Dokumen dibaca dari server dan tidak diunduh ke HP.' }),
+      bagian('Kontrak', 'pdf', 'kontrak'),
+      bagian('RAB', 'pdfRab', 'rab'));
+  }
+
+  /** Tombol untuk membuka PDF kontrak/SPK langsung di halaman (diambil dari server). */
+  function kartuDokumen(p) {
+    const area = h('div', { class: 'kecil muted', 'aria-live': 'polite' });
+    const tombol = h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Lihat kontrak (PDF)' });
+    tombol.addEventListener('click', async () => {
+      tombol.disabled = true;
+      area.textContent = 'Memuat dokumen…';
+      try {
+        const hasil = await panggil('pdf', { pin: sesi.get().pin, pid: p.id });
+        const biner = Uint8Array.from(atob(hasil.base64), (c) => c.charCodeAt(0));
+        const lib = await muatPdfJs();
+        const doc = await lib.getDocument({ data: biner }).promise;
+        const halaman = [];
+        const lebar = Math.min(Math.max(area.clientWidth || 600, 280), 900);
+        for (let i = 1; i <= doc.numPages; i++) {
+          const page = await doc.getPage(i);
+          const vp0 = page.getViewport({ scale: 1 });
+          const vp = page.getViewport({ scale: lebar / vp0.width });
+          const canvas = h('canvas', { class: 'pdf-halaman', width: Math.floor(vp.width), height: Math.floor(vp.height), 'aria-label': 'Halaman ' + i + ' dari ' + doc.numPages });
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          halaman.push(canvas);
+        }
+        area.replaceChildren(
+          h('p', { class: 'kecil', text: hasil.nama + ' · ' + doc.numPages + ' halaman' }),
+          h('div', { class: 'pdf-wadah' }, halaman));
+      } catch (err) {
+        area.textContent = API.pesanGalat(err);
+      }
+      tombol.disabled = false;
+    });
+    return h('div', { class: 'card' },
+      h('h3', { text: 'Dokumen kontrak' }),
+      h('p', { class: 'kecil muted', text: 'Tampilan PDF dibaca dari server. Dokumen tidak diunduh ke HP.' }),
+      tombol, area);
   }
 
   function kartuProyek(p) {
@@ -423,6 +726,11 @@
         h('div', { class: 'legenda' },
           h('span', null, h('i', { style: 'background:#0b6b86' }), 'Aktual (isian lapangan)'),
           h('span', null, h('i', { style: 'background:#e8820c' }), 'Rencana'))),
+      h('h2', { text: 'Dokumen' }),
+      kartuDokumenLengkap(p),
+      tombolBuatTagihan(p),
+      tombolLaporan(p),
+      formFoto(p),
       h('h2', { text: 'Kontrak' }),
       h('div', { class: 'card' },
         h('div', { class: 'kv' },
@@ -452,6 +760,159 @@
       h('p', { class: 'kecil muted', style: 'margin-top:12px',
         text: 'Angka tagihan mengikuti aturan kontrak. Progres fisik tidak otomatis menjadi tagihan.' }),
     );
+  }
+
+  /** Tombol untuk membuat dokumen tagihan dari progres (server menghitung nilainya). */
+  function tombolBuatTagihan(p) {
+    const hasil = h('p', { class: 'kecil', 'aria-live': 'polite' });
+    const tombol = h('button', { class: 'btn', type: 'button', text: 'Buat tagihan dari progres' });
+    tombol.addEventListener('click', async () => {
+      tombol.disabled = true;
+      hasil.textContent = 'Membuat tagihan…';
+      try {
+        const r = await panggil('buatTagihan', { pin: sesi.get().pin, pid: p.id });
+        hasil.textContent = 'Dokumen ' + r.no + ' dibuat: tagihan ' + T.rupiah(r.tagihan) +
+          ' (nilai progres ' + T.rupiah(r.nilai) + ', retensi ' + T.rupiah(r.retensi) + '). Muat ulang halaman untuk melihat daftar.';
+      } catch (err) {
+        hasil.textContent = API.pesanGalat(err);
+        tombol.disabled = false;
+      }
+    });
+    return h('div', { class: 'card', style: 'margin-top:12px' },
+      h('p', { class: 'kecil muted', text: 'Tagihan = nilai kontrak × progres fisik, dikurangi yang sudah ditagih dan retensi 5%. Dokumen baru berstatus Dibuat.' }),
+      tombol, hasil);
+  }
+
+  /** Tombol untuk membuka laporan mingguan siap cetak (simpan sebagai PDF lewat browser). */
+  function tombolLaporan(p) {
+    return h('div', { class: 'card', style: 'margin-top:12px' },
+      h('p', { class: 'kecil muted', text: 'Laporan mingguan: sampul, rekapitulasi bobot, dan uraian pekerjaan. Pilih Cetak lalu Simpan sebagai PDF.' }),
+      h('button', { class: 'btn', type: 'button', text: 'Buka laporan mingguan', onclick: () => bukaLaporan(p.id) }));
+  }
+
+  /** Mengecilkan foto di browser (maks. 1024 px, JPEG) sebelum dikirim ke server. */
+  function resizeFoto(berkas) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(berkas);
+      const img = new Image();
+      img.onload = () => {
+        const skala = Math.min(1, 1024 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * skala);
+        c.height = Math.round(img.height * skala);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(berkas.name + ' bukan gambar yang bisa dibaca.')); };
+      img.src = url;
+    });
+  }
+
+  /** Formulir unggah foto dokumentasi untuk satu minggu. */
+  function formFoto(p) {
+    const status = h('p', { class: 'kecil', 'aria-live': 'polite' });
+    const minggu = h('input', { type: 'number', min: '1', value: String(p.minggu || 1), style: 'width:100px' });
+    const berkas = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': 'Pilih foto dokumentasi' });
+    const tombol = h('button', { class: 'btn', type: 'button', text: 'Unggah foto' });
+    tombol.addEventListener('click', async () => {
+      const daftar = Array.from(berkas.files || []);
+      if (!daftar.length) { status.textContent = 'Pilih foto dulu.'; return; }
+      tombol.disabled = true;
+      let sukses = 0;
+      try {
+        for (let i = 0; i < daftar.length; i++) {
+          status.textContent = 'Mengunggah ' + (i + 1) + ' dari ' + daftar.length + '…';
+          const foto = await resizeFoto(daftar[i]);
+          await panggil('unggahFoto', { pin: sesi.get().pin, pid: p.id, minggu: Number(minggu.value), foto: foto });
+          sukses++;
+        }
+        status.textContent = sukses + ' foto diunggah untuk minggu ' + minggu.value + '.';
+        berkas.value = '';
+      } catch (err) {
+        status.textContent = sukses + ' foto diunggah. Galat: ' + API.pesanGalat(err);
+      } finally {
+        tombol.disabled = false;
+      }
+    });
+    return h('div', { class: 'card', style: 'margin-top:12px' },
+      h('p', { class: 'kecil muted', text: 'Dokumentasi foto mingguan. Foto dikecilkan otomatis sebelum diunggah.' }),
+      h('div', { class: 'field' }, h('label', { text: 'Minggu' }), minggu),
+      berkas, h('div', { style: 'margin-top:8px' }, tombol), status);
+  }
+
+  function angkaLaporan(v) {
+    return (Number(v) || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  /** Menampilkan laporan mingguan dari server sebagai halaman yang siap dicetak. */
+  async function bukaLaporan(pid, minggu) {
+    muat('Menyiapkan laporan…');
+    try {
+      const r = await panggil('laporan', { pin: sesi.get().pin, pid: pid, minggu: minggu });
+      const realisasi = r.bagian.reduce((s, b) => s + b.sd, 0);
+      const rekap = h('table', null,
+        h('thead', null, h('tr', null, h('th', { text: 'No' }), h('th', { text: 'Uraian pekerjaan' }),
+          h('th', { class: 'angka', text: 'Bobot (%)' }), h('th', { class: 'angka', text: 'Minggu lalu (%)' }),
+          h('th', { class: 'angka', text: 'Minggu ini (%)' }), h('th', { class: 'angka', text: 's/d minggu ini (%)' }))),
+        h('tbody', null, r.bagian.map((b) => h('tr', null,
+          h('td', { text: b.no }), h('td', { text: b.nama }),
+          h('td', { class: 'angka', text: angkaLaporan(b.bobot) }),
+          h('td', { class: 'angka', text: angkaLaporan(b.lalu) }),
+          h('td', { class: 'angka', text: angkaLaporan(b.ini) }),
+          h('td', { class: 'angka', text: angkaLaporan(b.sd) })))),
+        h('tfoot', null, h('tr', null, h('th', { colspan: '2', text: 'Total' }),
+          h('th', { class: 'angka', text: angkaLaporan(r.bagian.reduce((s, b) => s + b.bobot, 0)) }),
+          h('th', { class: 'angka', text: angkaLaporan(r.bagian.reduce((s, b) => s + b.lalu, 0)) }),
+          h('th', { class: 'angka', text: angkaLaporan(r.bagian.reduce((s, b) => s + b.ini, 0)) }),
+          h('th', { class: 'angka', text: angkaLaporan(realisasi) }))));
+      const uraian = r.bagian.map((b) => h('div', null,
+        h('h3', { text: b.no + '. ' + b.nama }),
+        h('table', null,
+          h('thead', null, h('tr', null, h('th', { text: 'No' }), h('th', { text: 'Uraian' }),
+            h('th', { class: 'angka', text: 'Bobot (%)' }), h('th', { class: 'angka', text: 'Fisik lalu (%)' }),
+            h('th', { class: 'angka', text: 'Fisik s/d (%)' }))),
+          h('tbody', null, b.items.map((it) => h('tr', null,
+            h('td', { text: it.no }), h('td', { text: it.uraian }),
+            h('td', { class: 'angka', text: angkaLaporan(it.bobot) }),
+            h('td', { class: 'angka', text: angkaLaporan(it.fLalu) }),
+            h('td', { class: 'angka', text: angkaLaporan(it.fSd) })))))));
+      const fotoRows = r.foto || [];
+      const dokumentasi = fotoRows.length
+        ? h('div', { class: 'foto-grid' }, fotoRows.map((src, i) => h('img', { src: src, alt: 'Dokumentasi ' + (i + 1) })))
+        : h('p', { class: 'kecil muted', text: 'Belum ada foto untuk minggu ini.' });
+      const kurvaRows = r.kurva || [];
+      const jadwal = h('div', null,
+        h('div', { class: 'card' }, kurvaSvg(kurvaRows)),
+        h('table', null,
+          h('thead', null, h('tr', null, h('th', { text: 'Minggu' }), h('th', { class: 'angka', text: 'Rencana (%)' }), h('th', { class: 'angka', text: 'Aktual (%)' }))),
+          h('tbody', null, kurvaRows.map((k) => h('tr', null,
+            h('td', { text: String(k[0]) }),
+            h('td', { class: 'angka', text: k[2] == null ? '—' : angkaLaporan(k[2]) }),
+            h('td', { class: 'angka', text: k[1] == null ? '—' : angkaLaporan(k[1]) }))))));
+      tampil(
+        h('div', { class: 'no-print' },
+          kembali('#/direksi', '← Ringkasan'),
+          h('button', { class: 'btn', type: 'button', text: 'Cetak / simpan PDF', onclick: () => window.print() })),
+        h('div', { id: 'laporan-cetak', class: 'laporan' },
+          h('div', { class: 'sampul' },
+            h('p', { class: 'kecil', text: 'PT. TRI WAHANA KARSA · General Contractor' }),
+            h('p', { class: 'kecil', text: 'MINGGU KE-' + r.minggu }),
+            h('h1', { text: 'Laporan Progres Mingguan' }),
+            h('h2', { text: r.nama }),
+            h('p', { text: (r.lokasi || '') + (r.periode ? ' · ' + r.periode : '') }),
+            h('p', { class: 'kecil', text: 'Realisasi s/d minggu ini: ' + angkaLaporan(realisasi) + '%' })),
+          h('h2', { text: 'Rekapitulasi bobot pekerjaan' }),
+          rekap,
+          h('h2', { text: 'Jadwal dan kurva progres' }),
+          jadwal,
+          h('h2', { text: 'Uraian pekerjaan' }),
+          uraian,
+          h('h2', { text: 'Dokumentasi' }),
+          dokumentasi));
+    } catch (err) {
+      galat(err, () => bukaLaporan(pid, minggu));
+    }
   }
 
   /** Kurva S sederhana (SVG). rows: [[minggu, aktual|null, rencana|null]] */
