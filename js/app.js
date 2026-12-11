@@ -1464,23 +1464,34 @@
           : null);
     });
     const hari = h('select', { 'aria-label': 'Hari pengingat otomatis' }, ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((x) => h('option', { value: x, text: x, selected: x === 'Jumat' })));
-    const infoEmail = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite', text: 'Memeriksa status email otomatis…' });
-    const aksiEmail = async (aksi, pesanOk) => {
+    const statusEmail = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite', text: 'Memeriksa status email otomatis…' });
+    const riwayatEmail = h('ul', { class: 'kecil', style: 'margin:6px 0 0;padding-left:18px', 'aria-live': 'polite' });
+    const jam = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const catat = (teks, galat) => {
+      const li = h('li', { class: galat ? 'pesan-galat' : '', text: jam() + ' · ' + teks });
+      riwayatEmail.insertBefore(li, riwayatEmail.firstChild);
+      while (riwayatEmail.children.length > 5) riwayatEmail.removeChild(riwayatEmail.lastChild);
+    };
+    const tampilStatus = (r) => { statusEmail.textContent = r.aktif ? 'Status: pengingat otomatis AKTIF.' : 'Status: pengingat otomatis MATI.'; };
+    const aksiEmail = async (aksi, pesanOk, tombol) => {
+      if (tombol) tombol.disabled = true;
+      catat(({ kirim: 'Mengirim email…', pasang: 'Menjadwalkan…', lepas: 'Mematikan…', status: 'Memeriksa…' })[aksi]);
       try {
         const r = await panggil('pengingatEmail', { pin: sesi.get().pin, aksi, hari: hari.value });
-        infoEmail.className = 'kecil';
-        infoEmail.textContent = pesanOk(r) + (r.aktif ? ' Pengingat otomatis aktif.' : ' Pengingat otomatis mati.');
-      } catch (err) { infoEmail.className = 'kecil pesan-galat'; infoEmail.textContent = API.pesanGalat(err); }
+        tampilStatus(r);
+        if (aksi !== 'status') catat(pesanOk(r));
+        else riwayatEmail.removeChild(riwayatEmail.firstChild);
+      } catch (err) { catat('Gagal: ' + API.pesanGalat(err), true); } finally { if (tombol) tombol.disabled = false; }
     };
-    aksiEmail('status', () => 'Status diperiksa.');
+    aksiEmail('status', () => '');
     taruh(wadah, info, daftar.length ? daftar : kosong('Tidak ada proyek aktif', 'Belum ada proyek aktif untuk diingatkan.'),
       h('div', { class: 'card' }, h('h3', { text: 'Email pengingat' }),
         h('p', { class: 'kecil muted', text: 'Email dikirim ke pengawas yang proyeknya belum diisi minggu ini (alamat email di data pengguna).' }),
         h('div', { class: 'aksi-baris' },
-          h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Kirim email sekarang', onclick: () => aksiEmail('kirim', (r) => r.terkirim + ' email terkirim.') }),
-          hari, h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Aktifkan tiap minggu (08.00)', onclick: () => aksiEmail('pasang', (r) => 'Dijadwalkan tiap ' + r.hari + ' pukul 08.00.') }),
-          h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Matikan', onclick: () => aksiEmail('lepas', () => 'Dimatikan.') })),
-        infoEmail),
+          h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Kirim email sekarang', onclick: (e) => aksiEmail('kirim', (r) => r.terkirim ? r.terkirim + ' email terkirim ke pengawas yang belum mengisi.' : 'Tidak ada email terkirim: semua proyek sudah diisi, atau pengawas belum punya alamat email.', e.target) }),
+          hari, h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Aktifkan tiap minggu (08.00)', onclick: (e) => aksiEmail('pasang', (r) => 'Dijadwalkan tiap ' + r.hari + ' pukul 08.00.', e.target) }),
+          h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Matikan', onclick: (e) => aksiEmail('lepas', () => 'Pengingat otomatis dimatikan.', e.target) })),
+        statusEmail, riwayatEmail),
       h('p', { class: 'kecil muted', text: 'Selain email, pengingat bisa lewat WhatsApp atau disalin manual. Isi nomor telepon di data pengguna agar tombol WhatsApp muncul.' }));
   }
 
