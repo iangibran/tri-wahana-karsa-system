@@ -28,7 +28,7 @@
       else if (k === 'text') el.textContent = v;
       else el.setAttribute(k, v === true ? '' : v);
     });
-    anak.flat().forEach((c) => {
+    anak.flat(Infinity).forEach((c) => {
       if (c == null || c === false) return;
       el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
     });
@@ -330,6 +330,8 @@
       terkunci ? h('div', { class: 'banner warn', text: 'Minggu ini sudah dikunci. Hubungi PM untuk membuka kembali.' }) : null,
       filterBar,
       daftarItem,
+      h('h2', { text: 'Dokumentasi foto' }),
+      formFoto(p, w),
       h('label', { for: 'catatan', text: 'Catatan untuk PM (opsional)' }),
       catatanIsi,
       galatBox,
@@ -349,6 +351,7 @@
   }
 
   // ---------- DIREKSI ----------
+  let proyekAktifDireksi = null; // proyek yang terakhir dipilih di Ringkasan
   async function direksi() {
     const s = sesi.get();
     if (!s || s.peran !== 'direksi') { location.hash = '#/masuk/direksi'; return; }
@@ -361,10 +364,10 @@
       tampil(h('h1', { text: 'Ringkasan proyek' }), kosong('Belum ada proyek', 'Data proyek belum tersedia di sistem.'));
       return;
     }
-    let aktif = list[0].id;
+    let aktif = (list.find((x) => x.id === proyekAktifDireksi) || list[0]).id;
     const pilih = h('select', { id: 'pilih-proyek', 'aria-label': 'Pilih proyek',
-      onchange: (e) => { aktif = e.target.value; gambar(); } },
-      list.map((p) => h('option', { value: p.id, text: p.nama })));
+      onchange: (e) => { aktif = e.target.value; proyekAktifDireksi = aktif; gambar(); } },
+      list.map((p) => h('option', { value: p.id, text: p.nama, selected: p.id === aktif })));
     const isi = h('div', { id: 'isi-direksi' });
     tampil(
       h('h1', { text: 'Ringkasan proyek' }),
@@ -493,6 +496,9 @@
       mulai: h('input', { type: 'date', id: 'tp-mulai' }),
       minggu: h('input', { type: 'number', id: 'tp-minggu', min: '1', placeholder: 'Jumlah minggu' }),
       nilai: h('input', { type: 'number', id: 'tp-nilai', min: '0', placeholder: 'Kosongkan: pakai total RAB' }),
+      uangMuka: h('input', { type: 'number', id: 'tp-um', min: '0', placeholder: 'Kosongkan bila tanpa uang muka' }),
+      retensi: h('input', { type: 'number', id: 'tp-ret', min: '0', max: '100', value: '5' }),
+      pemberi: h('input', { type: 'text', id: 'tp-pemberi', placeholder: 'Nama pemberi kerja (untuk invoice)' }),
     };
     const berkas = h('input', { type: 'file', id: 'tp-rab', accept: '.xlsx,.xls', 'aria-label': 'Unggah RAB Excel' });
     const status = h('p', { class: 'kecil muted', 'aria-live': 'polite' });
@@ -531,6 +537,7 @@
             proyek: {
               id: f.id.value, nama: f.nama.value, lokasi: f.lokasi.value, kota: f.kota.value,
               mulai: f.mulai.value, minggu: f.minggu.value, nilai: f.nilai.value || String(Math.round(rab.total)),
+              uangMuka: f.uangMuka.value, retensi: f.retensi.value, pemberi: f.pemberi.value,
             },
             items: rab.items.map((it) => ({
               noBagian: it.noBagian, bagian: it.bagian, kodeSub: it.kodeSub, subBagian: it.subBagian,
@@ -552,6 +559,9 @@
       h('div', { class: 'field' }, h('label', { for: 'tp-mulai', text: 'Tanggal mulai minggu 1' }), f.mulai),
       h('div', { class: 'field' }, h('label', { for: 'tp-minggu', text: 'Jumlah minggu' }), f.minggu),
       h('div', { class: 'field' }, h('label', { for: 'tp-nilai', text: 'Nilai kontrak (Rp)' }), f.nilai),
+      h('div', { class: 'field' }, h('label', { for: 'tp-um', text: 'Uang muka (Rp)' }), f.uangMuka),
+      h('div', { class: 'field' }, h('label', { for: 'tp-ret', text: 'Retensi (%)' }), f.retensi),
+      h('div', { class: 'field' }, h('label', { for: 'tp-pemberi', text: 'Pemberi kerja' }), f.pemberi),
       h('div', { class: 'field' }, h('label', { for: 'tp-rab', text: 'RAB (Excel)' }), berkas, status),
       pratinjau, galat, tombol);
     tampil(h('h1', { text: 'Tambah proyek' }), kembali('#/direksi', '← Ringkasan'), form);
@@ -690,8 +700,8 @@
       tombol, area);
   }
 
-  function kartuProyek(p) {
-    if (p.error) return kosong(p.nama || p.id, 'Data proyek ini belum lengkap: ' + p.error);
+  /** Angka utama dan daftar perhatian satu proyek (bisa digambar ulang tanpa memuat ulang halaman). */
+  function blokAngka(p) {
     const t = p.tagihan || {};
     const dev = p.deviasi;
     const perhatian = [];
@@ -700,11 +710,7 @@
     if (p.menunggu > 0) perhatian.push(['', p.menunggu + ' dokumen tagihan menunggu persetujuan.']);
     if (t.siapDitagih > 0) perhatian.push(['', 'Ada termin yang sudah memenuhi syarat progres: ' + T.rupiah(t.siapDitagih) + '.']);
 
-    const kurva = kurvaSvg(p.kurva || []);
-    return h('div', null,
-      h('div', { class: 'card' },
-        h('h2', { style: 'margin-top:0', text: p.nama }),
-        h('p', { class: 'muted kecil', text: (p.lokasi || '') + (p.periode ? ' · Minggu ke-' + p.minggu + ' (' + p.periode + ')' : '') })),
+    return h('div', { id: 'ringkas-angka' },
       h('h2', { text: 'Angka utama' }),
       h('div', { class: 'kpi-grid' },
         kpi('Nilai kontrak', t.kontrak ? T.rupiah(t.kontrak) : '—', 'Kontrak termasuk adendum yang disetujui'),
@@ -720,7 +726,28 @@
       h('h2', { text: 'Perlu perhatian' }),
       perhatian.length
         ? h('ul', { class: 'perhatian-list' }, perhatian.map(([j, teks]) => h('li', { class: j, text: teks })))
-        : h('p', { class: 'muted', text: 'Tidak ada hal yang perlu perhatian saat ini.' }),
+        : h('p', { class: 'muted', text: 'Tidak ada hal yang perlu perhatian saat ini.' }));
+  }
+
+  /** Ambil ulang ringkasan dan gambar ulang bagian angka setelah ada perubahan tagihan. */
+  async function segarkanAngka(pid) {
+    try {
+      const data = await panggil('dashboard', { pin: sesi.get().pin });
+      const baru = (data.proyek || []).find((x) => x.id === pid);
+      const lama = document.getElementById('ringkas-angka');
+      if (baru && !baru.error && lama) lama.replaceWith(blokAngka(baru));
+    } catch (e) { /* angka akan diperbarui saat halaman dibuka lagi */ }
+  }
+
+  function kartuProyek(p) {
+    if (p.error) return kosong(p.nama || p.id, 'Data proyek ini belum lengkap: ' + p.error);
+    const t = p.tagihan || {};
+    const kurva = kurvaSvg(p.kurva || []);
+    return h('div', null,
+      h('div', { class: 'card' },
+        h('h2', { style: 'margin-top:0', text: p.nama }),
+        h('p', { class: 'muted kecil', text: (p.lokasi || '') + (p.periode ? ' · Minggu ke-' + p.minggu + ' (' + p.periode + ')' : '') })),
+      blokAngka(p),
       h('h2', { text: 'Kurva progres' }),
       h('div', { class: 'card' }, kurva,
         h('div', { class: 'legenda' },
@@ -728,7 +755,9 @@
           h('span', null, h('i', { style: 'background:#e8820c' }), 'Rencana'))),
       h('h2', { text: 'Dokumen' }),
       kartuDokumenLengkap(p),
-      tombolBuatTagihan(p),
+      h('h2', { text: 'Tagihan' }),
+      panelTagihan(p),
+      tombolKontrak(p),
       tombolLaporan(p),
       formFoto(p),
       h('h2', { text: 'Kontrak' }),
@@ -738,15 +767,6 @@
           h('span', null, 'Adendum disetujui'), h('strong', { text: T.rupiah(t.adendum || 0) }),
           h('span', null, 'Nilai kontrak akhir'), h('strong', { text: t.kontrak ? T.rupiah(t.kontrak) : '—' })),
         h('p', { class: 'kecil muted', text: 'Nilai ini sudah termasuk adendum yang telah disetujui.' })),
-      h('h2', { text: 'Dokumen penagihan' }),
-      (p.dokumen || []).length
-        ? h('div', { class: 'tabel-wrap card', style: 'padding:6px' }, h('table', null,
-          h('thead', null, h('tr', null, h('th', { text: 'No.' }), h('th', { text: 'Termin' }), h('th', { class: 'angka', text: 'Nilai' }), h('th', { text: 'Status' }), h('th', { text: 'Tanggal' }))),
-          h('tbody', null, p.dokumen.map((d) => h('tr', null,
-            h('td', { text: d.no || '' }), h('td', { text: d.termin || '' }),
-            h('td', { class: 'angka', text: T.rupiah(d.nilai || 0) }),
-            h('td', { text: d.status || '' }), h('td', { text: d.tanggal || '' })))))) 
-        : kosong('Belum ada dokumen penagihan', 'Dokumen yang dibuat untuk proyek ini akan tampil di sini.'),
       h('h2', { text: 'Termin dan tagihan' }),
       (t.termin || []).length
         ? h('div', { class: 'tabel-wrap card', style: 'padding:6px' }, h('table', null,
@@ -760,27 +780,6 @@
       h('p', { class: 'kecil muted', style: 'margin-top:12px',
         text: 'Angka tagihan mengikuti aturan kontrak. Progres fisik tidak otomatis menjadi tagihan.' }),
     );
-  }
-
-  /** Tombol untuk membuat dokumen tagihan dari progres (server menghitung nilainya). */
-  function tombolBuatTagihan(p) {
-    const hasil = h('p', { class: 'kecil', 'aria-live': 'polite' });
-    const tombol = h('button', { class: 'btn', type: 'button', text: 'Buat tagihan dari progres' });
-    tombol.addEventListener('click', async () => {
-      tombol.disabled = true;
-      hasil.textContent = 'Membuat tagihan…';
-      try {
-        const r = await panggil('buatTagihan', { pin: sesi.get().pin, pid: p.id });
-        hasil.textContent = 'Dokumen ' + r.no + ' dibuat: tagihan ' + T.rupiah(r.tagihan) +
-          ' (nilai progres ' + T.rupiah(r.nilai) + ', retensi ' + T.rupiah(r.retensi) + '). Muat ulang halaman untuk melihat daftar.';
-      } catch (err) {
-        hasil.textContent = API.pesanGalat(err);
-        tombol.disabled = false;
-      }
-    });
-    return h('div', { class: 'card', style: 'margin-top:12px' },
-      h('p', { class: 'kecil muted', text: 'Tagihan = nilai kontrak × progres fisik, dikurangi yang sudah ditagih dan retensi 5%. Dokumen baru berstatus Dibuat.' }),
-      tombol, hasil);
   }
 
   /** Tombol untuk membuka laporan mingguan siap cetak (simpan sebagai PDF lewat browser). */
@@ -810,9 +809,10 @@
   }
 
   /** Formulir unggah foto dokumentasi untuk satu minggu. */
-  function formFoto(p) {
+  function formFoto(p, mingguTetap) {
     const status = h('p', { class: 'kecil', 'aria-live': 'polite' });
-    const minggu = h('input', { type: 'number', min: '1', value: String(p.minggu || 1), style: 'width:100px' });
+    const minggu = h('input', { type: 'number', min: '1', value: String(mingguTetap || p.minggu || 1), style: 'width:100px' });
+    if (mingguTetap) minggu.readOnly = true;
     const berkas = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': 'Pilih foto dokumentasi' });
     const tombol = h('button', { class: 'btn', type: 'button', text: 'Unggah foto' });
     tombol.addEventListener('click', async () => {
@@ -883,6 +883,7 @@
         : h('p', { class: 'kecil muted', text: 'Belum ada foto untuk minggu ini.' });
       const kurvaRows = r.kurva || [];
       const jadwal = h('div', null,
+        r.jadwal && r.jadwal.bagian && r.jadwal.bagian.length ? h('div', null, h('h3', { text: 'Jadwal per bagian' }), ganttBagian(r.jadwal)) : null,
         h('div', { class: 'card' }, kurvaSvg(kurvaRows)),
         h('table', null,
           h('thead', null, h('tr', null, h('th', { text: 'Minggu' }), h('th', { class: 'angka', text: 'Rencana (%)' }), h('th', { class: 'angka', text: 'Aktual (%)' }))),
@@ -984,6 +985,574 @@
     return Promise.resolve({ status: 'Draft' });
   }
 
+  // ================= FITUR LANJUTAN (direksi): tagihan, cetak, kelola, kontrak, Gantt =================
+  const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  /** Isi ulang elemen; daftar bersarang dan nilai kosong diratakan atau dibuang. */
+  function taruh(el, ...anak) { el.replaceChildren(...anak.flat(Infinity).filter((n) => n != null && n !== false)); }
+
+  function hariIni() {
+    const d = new Date();
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+  }
+  function tglTeks(s) {
+    const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? Number(m[1]) + ' ' + BULAN_ID[Number(m[2]) - 1] + ' ' + m[3] : String(s || '');
+  }
+  function pctTeks(v, d) { return Number(v || 0).toFixed(d == null ? 3 : d).replace('.', ',') + '%'; }
+  function wajibDireksi() {
+    const s = sesi.get();
+    if (!s || s.peran !== 'direksi') { location.hash = '#/masuk/direksi'; return null; }
+    btnKeluar.hidden = false;
+    return s;
+  }
+
+  /** Dialog di halaman (tidak memakai prompt/confirm bawaan browser yang bisa diblokir). Hasil: teks, true, atau null bila batal. */
+  function dialog(opsi) {
+    return new Promise((selesai) => {
+      const latar = h('div', { class: 'modal-latar', role: 'dialog', 'aria-modal': 'true', 'aria-label': opsi.judul });
+      let input = null;
+      if (opsi.input === 'area') input = h('textarea', { rows: '3', text: opsi.nilai || '' });
+      else if (opsi.input) input = h('input', { type: 'text', value: opsi.nilai || '' });
+      const tutup = (hasil) => { latar.remove(); selesai(hasil); };
+      const ya = h('button', { class: 'btn', type: 'button', text: opsi.ya || 'OK', onclick: () => tutup(input ? input.value.trim() : true) });
+      const tidak = h('button', { class: 'btn btn-sekunder', type: 'button', text: opsi.batal || 'Batal', onclick: () => tutup(null) });
+      latar.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutup(null); });
+      latar.appendChild(h('div', { class: 'modal' },
+        h('h2', { text: opsi.judul }), opsi.pesan ? h('p', { text: opsi.pesan }) : null,
+        input ? h('div', { class: 'field' }, input) : null,
+        h('div', { class: 'aksi-baris' }, ya, tidak)));
+      document.body.appendChild(latar);
+      (input || ya).focus();
+    });
+  }
+
+  async function salin(teks) {
+    try { await navigator.clipboard.writeText(teks); return true; } catch (e) {
+      await dialog({ judul: 'Salin teks ini', input: 'area', nilai: teks, ya: 'Tutup', batal: 'Batal' });
+      return false;
+    }
+  }
+
+  function badgeDok(s) {
+    const map = { Dibuat: ['draf', 'Dibuat · menunggu persetujuan'], Disetujui: ['kirim', 'Disetujui'], Ditolak: ['kosong', 'Ditolak'],
+      Diajukan: ['kirim', 'Diajukan ke klien'], Lunas: ['final', 'Lunas'], Batal: ['kosong', 'Batal'] };
+    const m = map[s] || ['draf', s || '—'];
+    return h('span', { class: 'badge ' + m[0], text: m[1] });
+  }
+
+  /** Panel tagihan: pratinjau angka, buat dokumen, lalu setujui, ajukan, dan tandai lunas. */
+  function panelTagihan(p) {
+    const info = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite' });
+    const isi = h('div');
+    const wadah = h('div', { class: 'card', style: 'margin-top:12px' }, info, isi);
+    let minggu = null;
+    let kunciDipilih = null;
+
+    async function jalankan(aksi, data, sukses, tombol) {
+      info.textContent = '';
+      info.className = 'kecil';
+      if (tombol) tombol.disabled = true;
+      try {
+        await panggil(aksi, Object.assign({ pin: sesi.get().pin, pid: p.id }, data));
+        await muatPanel();
+        info.textContent = sukses || '';
+        segarkanAngka(p.id);
+      } catch (err) {
+        info.className = 'kecil pesan-galat';
+        info.textContent = API.pesanGalat(err);
+        if (tombol) tombol.disabled = false;
+      }
+    }
+
+    async function muatPanel() {
+      taruh(isi, h('p', { class: 'muat', text: 'Memuat tagihan…' }));
+      let o, dok;
+      try {
+        o = await panggil('tagihanOpsi', { pin: sesi.get().pin, pid: p.id, minggu: minggu });
+        dok = await panggil('dokumenDaftar', { pin: sesi.get().pin, pid: p.id });
+      } catch (err) {
+        taruh(isi, h('p', { class: 'pesan-galat', text: API.pesanGalat(err) }),
+          h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Coba lagi', onclick: muatPanel }));
+        return;
+      }
+      minggu = o.minggu;
+      gambar(o, dok);
+    }
+
+    function gambar(o, dok) {
+      const layak = o.opsi.filter((x) => x.layak);
+      if (!kunciDipilih || !layak.some((x) => x.key === kunciDipilih)) kunciDipilih = layak.length ? layak[0].key : null;
+      const rincian = h('div');
+      const tertunda = (dok.dokumen || []).find((d) => d.status === 'Dibuat' || d.status === 'Disetujui');
+      const tombolBuat = h('button', { class: 'btn', type: 'button', text: 'Buat dokumen tagihan', disabled: !o.bolehBuat || !layak.length || !!tertunda });
+      const gambarRincian = () => {
+        const x = o.opsi.find((q) => q.key === kunciDipilih);
+        if (!x || !x.calc) { taruh(rincian, ); return; }
+        const c = x.calc;
+        const baris = [['Nilai kemajuan' + (x.dp ? ' (uang muka)' : ' (' + pctTeks(c.bobot, 3) + ' dari kontrak)'), T.rupiah(c.nilai)]];
+        if (!x.dp) {
+          baris.push(['Telah ditagih sebelumnya', '− ' + T.rupiah(o.telah)]);
+          baris.push(['Pengembalian uang muka', '− ' + T.rupiah(c.dpKembali)]);
+          baris.push(['Retensi ' + o.ret + '%', '− ' + T.rupiah(c.retensi)]);
+        }
+        baris.push(['Jumlah tagihan', T.rupiah(c.jumlah)]);
+        baris.push(['Dibulatkan', T.rupiah(c.dibulatkan)]);
+        taruh(rincian, 
+          h('div', { class: 'kv' }, baris.map(([a, b]) => [h('span', { text: a }), h('strong', { text: b })])),
+          h('p', { class: 'kecil muted', text: '# ' + x.terbilang + ' #' }));
+        tombolBuat.onclick = async () => {
+          const ya = await dialog({ judul: 'Buat dokumen tagihan?', pesan: x.termin + ' sebesar ' + T.rupiah(c.dibulatkan) + '. Dokumen baru berstatus Dibuat dan perlu disetujui direksi.', ya: 'Buat dokumen' });
+          if (!ya) return;
+          await jalankan('buatTagihan', { key: x.key, minggu: o.minggu, expect: c.dibulatkan }, 'Dokumen tagihan dibuat.', tombolBuat);
+        };
+      };
+      const opsiBox = h('div', { class: 'daftar-opsi' }, o.opsi.map((x) => {
+        const radio = h('input', { type: 'radio', name: 'opsi-' + p.id, value: x.key, disabled: !x.layak, checked: x.key === kunciDipilih,
+          onchange: () => { kunciDipilih = x.key; gambarRincian(); } });
+        return h('label', { class: 'opsi' + (x.layak ? '' : ' mati') }, radio,
+          h('span', null, h('strong', { text: x.termin }), ' ', h('span', { class: 'kecil muted', text: x.status })));
+      }));
+      const pilihMinggu = h('select', { 'aria-label': 'Minggu progres', onchange: (e) => { minggu = Number(e.target.value); muatPanel(); } },
+        o.mingguList.map((m) => h('option', { value: String(m), text: 'Minggu ke-' + m, selected: m === o.minggu })));
+
+      const tabelDok = (dok.dokumen || []).length
+        ? h('div', { class: 'tabel-wrap' }, h('table', null,
+          h('thead', null, h('tr', null, ['No.', 'Termin', 'Nilai', 'Status', 'Aksi'].map((t, i) => h('th', { class: i === 2 ? 'angka' : '', text: t })))),
+          h('tbody', null, dok.dokumen.map((d) => h('tr', null,
+            h('td', { text: d.no }), h('td', { text: d.termin }),
+            h('td', { class: 'angka', text: T.rupiah(d.nilai) }),
+            h('td', null, badgeDok(d.status), d.catatan ? h('div', { class: 'kecil muted', text: d.catatan }) : null,
+              d.setujuOleh ? h('div', { class: 'kecil muted', text: 'Disetujui ' + d.setujuOleh + ' ' + d.setujuWaktu }) : null),
+            h('td', null, aksiDokumen(d, dok)))))))
+        : h('p', { class: 'kecil muted', text: 'Belum ada dokumen tagihan untuk proyek ini.' });
+
+      const lain = (dok.lain || []).length
+        ? h('div', null, h('h3', { text: 'Tagihan sebelumnya (tanpa dokumen di sistem)' }),
+          h('div', { class: 'tabel-wrap' }, h('table', null,
+            h('thead', null, h('tr', null, ['Termin', 'No. invoice', 'Ditagih', 'Status bayar', 'Aksi'].map((t, i) => h('th', { class: i === 2 ? 'angka' : '', text: t })))),
+            h('tbody', null, dok.lain.map((x) => h('tr', null,
+              h('td', { text: x.termin }), h('td', { text: x.invoice || '—' }), h('td', { class: 'angka', text: T.rupiah(x.nilai) }),
+              h('td', { text: x.dibayar > 0 ? 'Lunas ' + (x.tanggalBayar || '') : 'Belum dibayar' }),
+              h('td', null, dok.bolehBuat && !(x.dibayar > 0) ? h('button', { class: 'btn btn-sekunder btn-kecil', type: 'button', text: 'Tandai lunas',
+                onclick: async (e) => {
+                  const t = await dialog({ judul: 'Tandai lunas', pesan: x.termin + ' · ' + T.rupiah(x.nilai), input: true, nilai: hariIni(), ya: 'Tandai lunas' });
+                  if (t) jalankan('dokumenLunas', { tagihanRow: x.row, tanggal: t }, 'Ditandai lunas.', e.target);
+                } }) : null)))))))
+        : null;
+
+      taruh(isi, 
+        o.kurang.length ? h('div', { class: 'banner warn', text: 'Belum bisa menghitung: ' + o.kurang.join(', ') + '.' }) : null,
+        o.kontrakBelumLengkap && o.kontrakBelumLengkap.length
+          ? h('p', { class: 'kecil muted' }, 'Data kontrak belum lengkap untuk dokumen cetak: ' + o.kontrakBelumLengkap.slice(0, 5).join(', ') + (o.kontrakBelumLengkap.length > 5 ? ', dan lainnya' : '') + '. ',
+            h('a', { href: '#/kontrak/' + encodeURIComponent(p.id), text: 'Lengkapi data kontrak' }))
+          : null,
+        h('div', { class: 'kv' },
+          h('span', { text: 'Nilai kontrak akhir' }), h('strong', { text: T.rupiah(o.kontrakAkhir) }),
+          h('span', { text: 'Uang muka' }), h('strong', { text: o.dp ? T.rupiah(o.dp) : 'Tidak ada' }),
+          h('span', { text: 'Retensi' }), h('strong', { text: o.ret + '%' }),
+          h('span', { text: 'Cara pembayaran' }), h('strong', { text: o.cara }),
+          h('span', { text: 'Sudah ditagih (tanpa uang muka)' }), h('strong', { text: T.rupiah(o.telah) })),
+        h('div', { class: 'field', style: 'margin-top:12px' }, h('label', { text: 'Progres dihitung sampai' }), pilihMinggu,
+          h('p', { class: 'kecil muted', text: 'Progres fisik pada minggu itu: ' + pctTeks(o.progres, 3) })),
+        h('h3', { text: 'Pilih tagihan' }), opsiBox, rincian,
+        o.bolehBuat ? tombolBuat : h('p', { class: 'kecil muted', text: 'Akun Anda hanya boleh melihat. Hak membuat dokumen belum diberikan.' }),
+        tertunda ? h('p', { class: 'kecil muted', text: 'Dokumen ' + tertunda.no + ' masih ' + tertunda.status.toLowerCase() + '. Ajukan atau batalkan dulu sebelum membuat dokumen baru.' }) : null,
+        h('h3', { text: 'Dokumen tagihan' }), tabelDok, lain);
+      gambarRincian();
+    }
+
+    function aksiDokumen(d, dok) {
+      const a = [];
+      const tombol = (label, fn, kelas) => h('button', { class: 'btn btn-kecil ' + (kelas || 'btn-sekunder'), type: 'button', text: label,
+        onclick: (e) => fn(e.target) });
+      a.push(h('a', { class: 'btn btn-kecil btn-sekunder', href: '#/tagihan/' + encodeURIComponent(p.id) + '/' + d.row, text: 'Cetak' }));
+      if (d.status === 'Dibuat' && dok.bolehSetuju) {
+        a.push(tombol('Setujui', async (t) => {
+          const ya = await dialog({ judul: 'Setujui dokumen ' + d.no + '?', pesan: d.termin + ' sebesar ' + T.rupiah(d.nilai) + '. Tanda tangan direktur akan muncul di cetakan.', ya: 'Setujui' });
+          if (ya) jalankan('dokumenSetujui', { row: d.row }, 'Dokumen disetujui.' + (dok.adaTtd ? '' : ' Gambar tanda tangan belum ada di folder Template Laporan.'), t);
+        }, 'btn-oranye'));
+        a.push(tombol('Tolak', async (t) => {
+          const alasan = await dialog({ judul: 'Tolak dokumen ' + d.no, pesan: 'Tulis alasan penolakan.', input: 'area', ya: 'Tolak' });
+          if (alasan) jalankan('dokumenTolak', { row: d.row, alasan: alasan }, 'Dokumen ditolak.', t);
+          else if (alasan === '') { info.className = 'kecil pesan-galat'; info.textContent = 'Alasan penolakan wajib diisi.'; }
+        }));
+      }
+      if (d.status === 'Disetujui' && dok.bolehBuat) {
+        a.push(tombol('Ajukan ke klien', async (t) => {
+          const ya = await dialog({ judul: 'Ajukan dokumen ' + d.no + '?', pesan: 'Nilai ' + T.rupiah(d.nilai) + ' akan dicatat sebagai sudah ditagih.', ya: 'Ajukan' });
+          if (ya) jalankan('dokumenStatus', { row: d.row, status: 'Diajukan' }, 'Dokumen diajukan dan dicatat di tagihan.', t);
+        }, 'btn-oranye'));
+      }
+      if (d.status === 'Diajukan' && dok.bolehBuat) {
+        a.push(tombol('Tandai lunas', async (t) => {
+          const tgl = await dialog({ judul: 'Tandai lunas ' + d.no, pesan: T.rupiah(d.nilai) + '. Isi tanggal pembayaran.', input: true, nilai: hariIni(), ya: 'Tandai lunas' });
+          if (tgl) jalankan('dokumenLunas', { row: d.row, tanggal: tgl }, 'Ditandai lunas.', t);
+        }, 'btn-oranye'));
+      }
+      if (d.status === 'Lunas' && dok.bolehBuat) {
+        a.push(tombol('Batalkan lunas', async (t) => {
+          const ya = await dialog({ judul: 'Batalkan status lunas?', pesan: d.no + ' kembali menjadi Diajukan.', ya: 'Batalkan lunas' });
+          if (ya) jalankan('dokumenLunas', { row: d.row, batal: true }, 'Status lunas dibatalkan.', t);
+        }));
+      }
+      if (['Dibuat', 'Disetujui', 'Ditolak'].indexOf(d.status) >= 0 && dok.bolehBuat) {
+        a.push(tombol('Batalkan', async (t) => {
+          const ya = await dialog({ judul: 'Batalkan dokumen ' + d.no + '?', pesan: 'Dokumen berstatus Batal tidak dihitung dan nomornya tidak dipakai lagi.', ya: 'Batalkan dokumen' });
+          if (ya) jalankan('dokumenStatus', { row: d.row, status: 'Batal' }, 'Dokumen dibatalkan.', t);
+        }));
+      }
+      return h('div', { class: 'aksi-baris' }, a);
+    }
+
+    muatPanel();
+    return wadah;
+  }
+
+  /** Halaman cetak invoice dan sertifikasi pembayaran. */
+  async function halamanTagihan(pid, row) {
+    const s = wajibDireksi();
+    if (!s) return;
+    muat('Menyiapkan dokumen…');
+    let r;
+    try { r = await panggil('dokumenCetak', { pin: s.pin, pid: pid, row: Number(row) }); } catch (err) { galat(err, () => halamanTagihan(pid, row)); return; }
+    const k = r.kontrak, a = r.angka, dk = r.dok;
+    const rp = (v) => T.rupiah(v);
+    const dp = /uang muka/i.test(dk.termin);
+    const disetujui = ['Disetujui', 'Diajukan', 'Lunas'].indexOf(dk.status) >= 0;
+    const kota = r.proyek.kota || 'Makassar';
+    const baris = (a1, b1, tebal) => h('tr', { class: tebal ? 'tebal' : '' }, h('td', { text: a1 }), h('td', { class: 'angka', text: b1 }));
+    const blokTtd = (judul, nama, jabatan, gambar) => h('div', { class: 'ttd' },
+      h('p', { text: judul }),
+      h('div', { class: 'ttd-ruang' }, gambar ? h('img', { src: gambar, alt: 'Tanda tangan' }) : null),
+      h('p', { class: 'ttd-nama', text: nama ? '( ' + nama + ' )' : '(                              )' }),
+      jabatan ? h('p', { class: 'kecil', text: jabatan }) : null);
+    const cap = !disetujui ? h('div', { class: 'cap-draf', text: dk.status === 'Dibuat' ? 'DRAF · menunggu persetujuan direksi' : 'TIDAK BERLAKU · ' + dk.status.toUpperCase() }) : null;
+
+    const invoice = h('section', { class: 'halaman' }, cap,
+      h('div', { class: 'kop' },
+        h('div', null, h('strong', { text: 'PT. TRI WAHANA KARSA' }), h('p', { class: 'kecil', text: 'General Contractor' })),
+        h('div', { class: 'kanan' }, h('h1', { text: 'INVOICE' }), h('p', { text: 'No. ' + dk.invoice }), h('p', { text: tglTeks(dk.tanggal) }))),
+      h('div', { class: 'kepada' }, h('p', { class: 'kecil', text: 'Kepada Yth.' }), h('strong', { text: k.pemberi || '(isi Pemberi Kerja di Data kontrak)' }),
+        h('p', { text: [k.alamat1, k.alamat2].filter(String).join(' ') })),
+      h('p', { text: 'No. Kontrak / SPK: ' + (k.noKontrak || '—') + (k.tglKontrak ? ' · ' + k.tglKontrak : '') }),
+      h('table', { class: 'rinci' },
+        h('thead', null, h('tr', null, h('th', { text: 'Uraian' }), h('th', { class: 'angka', text: 'Jumlah (Rp)' }))),
+        h('tbody', null,
+          h('tr', null, h('td', null, h('strong', { text: k.uraian1 }), h('br'), k.uraian2 || '', h('br'),
+            dp ? 'Uang muka' : dk.termin + ' · progres ' + pctTeks(dk.bobot, 3) + (dk.minggu ? ' (minggu ke-' + dk.minggu + ')' : '')),
+          h('td', { class: 'angka', text: rp(a.nilaiKemajuan) })),
+          dp ? null : baris('Dikurangi: telah ditagih sebelumnya', '− ' + rp(a.telah)),
+          dp ? null : baris('Dikurangi: pengembalian uang muka', '− ' + rp(a.dpKembali)),
+          dp ? null : baris('Dikurangi: retensi', '− ' + rp(a.retensi)),
+          baris('Jumlah yang ditagih', rp(a.dibulatkan), true))),
+      h('p', { class: 'terbilang', text: 'Terbilang: ' + r.terbilang }),
+      h('p', null, 'Pembayaran ditransfer ke ', h('strong', { text: (k.bank || '—') + ', No. Rekening ' + (k.rekening || '—') }), ' a.n. PT. Tri Wahana Karsa.'),
+      h('div', { class: 'ttd-kanan' }, h('p', { text: kota + ', ' + tglTeks(dk.tanggal) }),
+        blokTtd('PT. TRI WAHANA KARSA', k.direktur, 'Direktur', disetujui ? r.ttd : '')),
+      disetujui ? h('p', { class: 'kecil muted', text: 'Disetujui oleh ' + dk.setujuOleh + ' pada ' + dk.setujuWaktu + '.' }) : null);
+
+    const sert = h('section', { class: 'halaman' }, cap,
+      h('h1', { class: 'tengah', text: 'SERTIFIKASI PEMBAYARAN' + (dk.ke ? ' KE-' + dk.ke : '') }),
+      h('p', { class: 'tengah', text: k.jenis || r.proyek.nama }),
+      h('p', { class: 'tengah kecil', text: r.proyek.nama + ' · ' + (r.proyek.lokasi || '') }),
+      h('table', { class: 'rinci' }, h('tbody', null,
+        baris('Nilai kontrak awal', rp(a.kontrakAwal)),
+        baris('Adendum disetujui', rp(a.adendum)),
+        baris('Nilai kontrak akhir', rp(a.kontrakAkhir), true),
+        baris('Uang muka', rp(a.dp)),
+        baris(dp ? 'Tagihan uang muka' : 'Progres fisik ' + pctTeks(dk.bobot, 3) + ' → nilai kemajuan', rp(a.nilaiKemajuan)),
+        baris('Telah diterima sebelumnya', rp(a.telah)),
+        baris('Pengembalian uang muka', rp(a.dpKembali)),
+        baris('Retensi', rp(a.retensi)),
+        baris('Jumlah tagihan', rp(a.jumlah), true),
+        baris('Dibulatkan', rp(a.dibulatkan), true),
+        baris('Sisa nilai kontrak', rp(a.sisa)))),
+      h('div', { class: 'ttd-grid' },
+        blokTtd('Disetujui', k.setujuNama, [k.setujuJabatan, k.setujuInstansi].filter(String).join(', '), ''),
+        blokTtd('Diperiksa', k.periksaNama, [k.periksaJabatan, k.periksaInstansi].filter(String).join(', '), ''),
+        blokTtd('Dibuat oleh', k.pm, 'Project Manager', ''),
+        blokTtd('Mengetahui', k.direkturSert || k.direktur, 'Direktur', disetujui ? r.ttd : '')));
+
+    tampil(
+      h('div', { class: 'no-print' }, kembali('#/direksi', '← Ringkasan'),
+        h('button', { class: 'btn', type: 'button', text: 'Cetak / simpan PDF', onclick: () => window.print() }),
+        h('p', { class: 'kecil muted', text: 'Pilih Cetak, lalu Simpan sebagai PDF. Tanda tangan hanya muncul setelah dokumen disetujui.' })),
+      h('div', { id: 'laporan-cetak', class: 'laporan dokumen' }, invoice, sert));
+  }
+
+  /** Jadwal per bagian: kotak biru muda = rencana, biru tua = minggu yang benar-benar ada kemajuan. */
+  function ganttBagian(j) {
+    const n = j.totalMinggu || 1;
+    const kepala = h('tr', null, h('th', { text: 'Bagian' }),
+      Array.from({ length: n }, (_, i) => h('th', { class: 'g-mgg' + (i + 1 === j.minggu ? ' g-kini' : ''), text: String(i + 1) })));
+    const isiBaris = j.bagian.map((b) => h('tr', null, h('td', { class: 'g-nama', text: b.no + '. ' + b.nama }),
+      Array.from({ length: n }, (_, i) => {
+        const m = i + 1;
+        const r = b.rencana.indexOf(m) >= 0, ak = b.aktual.indexOf(m) >= 0;
+        return h('td', { class: 'g-sel' + (r ? ' g-r' : '') + (ak ? ' g-a' : '') + (m === j.minggu ? ' g-kini' : ''),
+          title: 'Minggu ' + m + (r ? ' · rencana' : '') + (ak ? ' · ada kemajuan' : '') });
+      })));
+    return h('div', null,
+      h('div', { class: 'tabel-wrap' }, h('table', { class: 'gantt' }, h('thead', null, kepala), h('tbody', null, isiBaris))),
+      h('div', { class: 'legenda' },
+        h('span', null, h('i', { style: 'background:#bfdbe6' }), 'Rencana'),
+        h('span', null, h('i', { style: 'background:#025f7c' }), 'Ada kemajuan'),
+        h('span', null, h('i', { style: 'background:#f57f20' }), 'Minggu laporan')));
+  }
+
+  // ---------- Kelola (pengguna, kunci minggu, pengingat, pengaturan) ----------
+  function noWa(tel) {
+    let d = String(tel || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('0')) d = '62' + d.slice(1);
+    return d;
+  }
+
+  async function kelola() {
+    const s = wajibDireksi();
+    if (!s) return;
+    muat('Memuat pengaturan…');
+    let pg, pr;
+    try {
+      pg = await panggil('penggunaDaftar', { pin: s.pin });
+      pr = await panggil('pengisian', { pin: s.pin });
+    } catch (err) { galat(err, kelola); return; }
+    const bagianPengguna = h('div');
+    const bagianKunci = h('div');
+    const bagianIngat = h('div');
+    const bagianAtur = h('div');
+    tampil(
+      h('h1', { text: 'Kelola' }),
+      h('p', { class: 'muted kecil', text: 'Pengguna dan PIN, kunci minggu, pengingat pengawas, dan pengaturan.' }),
+      h('h2', { text: 'Pengguna dan PIN' }), bagianPengguna,
+      h('h2', { text: 'Kunci minggu' }), bagianKunci,
+      h('h2', { text: 'Pengingat pengawas' }), bagianIngat,
+      h('h2', { text: 'Pengaturan' }), bagianAtur);
+    gambarPengguna(bagianPengguna, pg, s);
+    gambarKunci(bagianKunci, pg.proyek);
+    gambarPengingat(bagianIngat, pr);
+    gambarPengaturan(bagianAtur, pg);
+  }
+
+  function gambarPengguna(wadah, pg, s) {
+    const info = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite' });
+    const formWadah = h('div');
+    const labelProyek = (u) => (u.semua ? 'Semua proyek' : u.proyek.join(', ') || '—');
+    const pesanWa = (u) => 'Halo ' + u.nama + ', ini akses aplikasi laporan proyek Tri Wahana Karsa.\nBuka: ' + pg.linkForm + '\nPIN Anda: ' + u.pin + '\nPIN bersifat pribadi, jangan dibagikan.';
+
+    async function ulang() {
+      try { pg = await panggil('penggunaDaftar', { pin: s.pin }); } catch (err) { info.className = 'kecil pesan-galat'; info.textContent = API.pesanGalat(err); return; }
+      gambar();
+    }
+
+    function form(u) {
+      const f = {
+        nama: h('input', { type: 'text', value: u ? u.nama : '' }),
+        email: h('input', { type: 'text', value: u ? u.email : '', inputmode: 'email' }),
+        telepon: h('input', { type: 'text', value: u ? u.telepon : '', inputmode: 'tel', placeholder: 'Untuk WhatsApp, mis. 0812…' }),
+        peran: h('select', null, ['pengawas', 'direksi'].map((x) => h('option', { value: x, text: x === 'direksi' ? 'Direksi' : 'Pengawas', selected: u && u.peran === x }))),
+        semua: h('input', { type: 'checkbox', checked: !!(u && u.semua) }),
+        aktif: h('input', { type: 'checkbox', checked: u ? u.aktif : true }),
+        hak: h('select', null, [['Buat', 'Boleh membuat dokumen tagihan'], ['Lihat', 'Hanya melihat']].map(([v, t]) => h('option', { value: v, text: t, selected: u && u.hak === v }))),
+        approval: h('input', { type: 'checkbox', checked: !!(u && u.approval) }),
+      };
+      const kotak = pg.proyek.map((p) => ({ id: p.id, el: h('input', { type: 'checkbox', checked: !!(u && u.proyek.indexOf(p.id) >= 0) }) }));
+      const khususDireksi = h('div');
+      const galatEl = h('p', { class: 'pesan-galat', role: 'alert' });
+      const tombol = h('button', { class: 'btn', type: 'submit', text: u ? 'Simpan perubahan' : 'Tambah pengguna' });
+      const atur = () => { khususDireksi.style.display = f.peran.value === 'direksi' ? '' : 'none'; };
+      f.peran.addEventListener('change', atur);
+      khususDireksi.append(
+        h('div', { class: 'field' }, h('label', { text: 'Hak dokumen tagihan' }), f.hak),
+        h('label', { class: 'cb' }, f.approval, ' Boleh menyetujui dokumen (tanda tangan direktur)'));
+      const el = h('form', { class: 'card', novalidate: true, style: 'margin-top:12px',
+        onsubmit: async (e) => {
+          e.preventDefault();
+          galatEl.textContent = '';
+          tombol.disabled = true;
+          try {
+            const hasil = await panggil('penggunaSimpan', { pin: s.pin, row: u ? u.row : 0, nama: f.nama.value, email: f.email.value, telepon: f.telepon.value,
+              peran: f.peran.value, semua: f.semua.checked, proyek: kotak.filter((x) => x.el.checked).map((x) => x.id), aktif: f.aktif.checked,
+              hak: f.hak.value, approval: f.approval.checked });
+            taruh(formWadah, );
+            info.className = 'kecil';
+            info.textContent = (u ? 'Perubahan disimpan. ' : 'Pengguna ditambahkan. ') + 'PIN ' + f.nama.value.trim() + ': ' + hasil.pin + ' (catat dan berikan ke yang bersangkutan).';
+            await ulang();
+          } catch (err) { galatEl.textContent = API.pesanGalat(err); tombol.disabled = false; }
+        } },
+        h('h3', { text: u ? 'Ubah pengguna' : 'Tambah pengguna' }),
+        h('div', { class: 'field' }, h('label', { text: 'Nama' }), f.nama),
+        h('div', { class: 'field' }, h('label', { text: 'Email (opsional)' }), f.email),
+        h('div', { class: 'field' }, h('label', { text: 'Telepon (opsional)' }), f.telepon),
+        h('div', { class: 'field' }, h('label', { text: 'Peran' }), f.peran),
+        h('label', { class: 'cb' }, f.semua, ' Semua proyek'),
+        h('div', { class: 'daftar-opsi' }, pg.proyek.map((p, i) => h('label', { class: 'cb' }, kotak[i].el, ' ' + p.id + ' · ' + p.nama))),
+        khususDireksi,
+        h('label', { class: 'cb' }, f.aktif, ' Aktif'),
+        galatEl,
+        h('div', { class: 'aksi-baris' }, tombol, h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Tutup', onclick: () => taruh(formWadah, ) })));
+      atur();
+      taruh(formWadah, el);
+      f.nama.focus();
+    }
+
+    function gambar() {
+      const tabel = h('div', { class: 'tabel-wrap' }, h('table', null,
+        h('thead', null, h('tr', null, ['Nama', 'Peran', 'Proyek', 'PIN', 'Aksi'].map((t) => h('th', { text: t })))),
+        h('tbody', null, pg.rows.map((u) => {
+          const tel = noWa(u.telepon);
+          return h('tr', { class: u.aktif ? '' : 'nonaktif' },
+            h('td', null, h('strong', { text: u.nama }), u.aktif ? null : h('span', { class: 'kecil muted', text: ' (nonaktif)' }),
+              u.email ? h('div', { class: 'kecil muted', text: u.email }) : null),
+            h('td', { text: u.peran === 'direksi' ? 'Direksi' + (u.approval ? ' · penyetuju' : '') + (u.hak === 'Lihat' ? ' · hanya lihat' : '') : 'Pengawas' }),
+            h('td', { text: labelProyek(u) }),
+            h('td', null, h('code', { text: u.pin || '—' })),
+            h('td', null, h('div', { class: 'aksi-baris' },
+              h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Ubah', onclick: () => form(u) }),
+              h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Reset PIN', onclick: async () => {
+                const ya = await dialog({ judul: 'Reset PIN ' + u.nama + '?', pesan: 'PIN lama tidak berlaku lagi.', ya: 'Reset PIN' });
+                if (!ya) return;
+                try {
+                  const r = await panggil('penggunaResetPin', { pin: s.pin, row: u.row });
+                  info.className = 'kecil';
+                  info.textContent = 'PIN baru ' + u.nama + ': ' + r.pin;
+                  await ulang();
+                } catch (err) { info.className = 'kecil pesan-galat'; info.textContent = API.pesanGalat(err); }
+              } }),
+              tel ? h('a', { class: 'btn btn-kecil btn-sekunder', target: '_blank', rel: 'noopener',
+                href: 'https://wa.me/' + tel + '?text=' + encodeURIComponent(pesanWa(u)), text: 'Kirim akses (WhatsApp)' }) : null)));
+        }))));
+      taruh(wadah, info, tabel,
+        h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn', type: 'button', text: '+ Tambah pengguna', onclick: () => form(null) })),
+        formWadah,
+        h('p', { class: 'kecil muted', text: 'WhatsApp hanya membuka pesan siap kirim. Aplikasi tidak mengirim pesan sendiri.' }));
+    }
+    gambar();
+  }
+
+  function gambarKunci(wadah, proyek) {
+    const aktif = proyek.filter((p) => p.status === 'Aktif');
+    const pilih = h('select', { 'aria-label': 'Proyek' }, aktif.map((p) => h('option', { value: p.id, text: p.id + ' · ' + p.nama })));
+    const minggu = h('input', { type: 'number', min: '1', style: 'width:110px', 'aria-label': 'Minggu' });
+    const hasil = h('div');
+    const info = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite' });
+    async function lihat() {
+      info.className = 'kecil'; info.textContent = '';
+      if (!pilih.value) { return; }
+      if (!(Number(minggu.value) >= 1)) { info.className = 'kecil pesan-galat'; info.textContent = 'Isi nomor minggu dulu.'; return; }
+      taruh(hasil, h('p', { class: 'muat', text: 'Memeriksa…' }));
+      try {
+        const r = await panggil('statusMinggu', { pin: sesi.get().pin, pid: pilih.value, minggu: Number(minggu.value) });
+        const kunci = r.status === 'Final';
+        taruh(hasil, 
+          h('p', null, 'Status minggu ke-' + minggu.value + ': ', badgeStatus(r.status || ''), r.oleh ? h('span', { class: 'kecil muted', text: ' · ' + r.oleh + ' ' + r.waktu }) : null),
+          r.catatanPm ? h('p', { class: 'kecil', text: 'Catatan PM: ' + r.catatanPm }) : null,
+          kunci
+            ? h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Buka kembali', onclick: async () => {
+              const c = await dialog({ judul: 'Buka kembali minggu ' + minggu.value, pesan: 'Pengawas bisa mengubah lagi. Tulis catatan untuk pengawas (opsional).', input: 'area', ya: 'Buka kembali' });
+              if (c === null) return;
+              try { await panggil('kunciMinggu', { pin: sesi.get().pin, pid: pilih.value, minggu: Number(minggu.value), aksi: 'buka', catatan: c }); info.textContent = 'Minggu dibuka kembali.'; lihat(); }
+              catch (err) { info.className = 'kecil pesan-galat'; info.textContent = API.pesanGalat(err); }
+            } })
+            : h('button', { class: 'btn btn-oranye', type: 'button', text: 'Kunci minggu ini', onclick: async () => {
+              const ya = await dialog({ judul: 'Kunci minggu ' + minggu.value + '?', pesan: 'Pengawas tidak bisa mengubah isian minggu ini sampai Anda membukanya kembali.', ya: 'Kunci' });
+              if (!ya) return;
+              try { await panggil('kunciMinggu', { pin: sesi.get().pin, pid: pilih.value, minggu: Number(minggu.value), aksi: 'kunci' }); info.textContent = 'Minggu dikunci.'; lihat(); }
+              catch (err) { info.className = 'kecil pesan-galat'; info.textContent = API.pesanGalat(err); }
+            } }));
+      } catch (err) { taruh(hasil, ); info.className = 'kecil pesan-galat'; info.textContent = API.pesanGalat(err); }
+    }
+    taruh(wadah, h('div', { class: 'card' },
+      h('div', { class: 'field' }, h('label', { text: 'Proyek' }), pilih),
+      h('div', { class: 'field' }, h('label', { text: 'Minggu ke' }), minggu),
+      h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Lihat status', onclick: lihat }),
+      info, hasil));
+  }
+
+  function gambarPengingat(wadah, pr) {
+    const info = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite' });
+    const daftar = pr.proyek.map((x) => {
+      const pesanTeks = (nama) => 'Halo ' + nama + ', mohon isi progres minggu ke-' + x.minggu + ' proyek ' + x.nama + '.\nBuka: ' + pr.linkForm + '\nTerima kasih.';
+      return h('div', { class: 'card', style: 'margin-bottom:10px' },
+        h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, h('strong', { text: x.id + ' · ' + x.nama }),
+          badgeStatus(x.status === 'Belum diisi' ? '' : x.status),
+          h('span', { class: 'kecil muted', text: 'Minggu ke-' + x.minggu + (x.status === 'Belum diisi' ? ' · belum diisi' : '') })),
+        x.perlu
+          ? h('div', { class: 'aksi-baris', style: 'margin-top:8px' }, x.pengawas.length ? x.pengawas.map((g) => {
+            const tel = noWa(g.telepon);
+            return h('span', null,
+              tel ? h('a', { class: 'btn btn-kecil btn-sekunder', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + tel + '?text=' + encodeURIComponent(pesanTeks(g.nama)), text: 'WhatsApp ' + g.nama })
+                : h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Salin pesan untuk ' + g.nama,
+                  onclick: async () => { if (await salin(pesanTeks(g.nama))) info.textContent = 'Pesan untuk ' + g.nama + ' tersalin.'; } }));
+          }) : h('span', { class: 'kecil muted', text: 'Belum ada pengawas yang ditugaskan ke proyek ini.' }))
+          : null);
+    });
+    taruh(wadah, info, daftar.length ? daftar : kosong('Tidak ada proyek aktif', 'Belum ada proyek aktif untuk diingatkan.'),
+      h('p', { class: 'kecil muted', text: 'Pengingat dikirim lewat WhatsApp atau disalin manual. Isi nomor telepon di data pengguna agar tombol WhatsApp muncul.' }));
+  }
+
+  function gambarPengaturan(wadah, pg) {
+    const info = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite' });
+    const hasil = h('div');
+    taruh(wadah, h('div', { class: 'card' },
+      h('div', { class: 'field' }, h('label', { text: 'Link aplikasi untuk pengawas' }),
+        h('input', { type: 'text', value: pg.linkForm, readonly: true, onfocus: (e) => e.target.select() }),
+        h('div', { class: 'aksi-baris', style: 'margin-top:8px' },
+          h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Salin link', onclick: async () => { if (await salin(pg.linkForm)) info.textContent = 'Link tersalin.'; } }))),
+      info,
+      h('h3', { text: 'Periksa dan siapkan sheet' }),
+      h('p', { class: 'kecil muted', text: 'Membuat sheet atau kolom yang dibutuhkan fitur lanjutan bila belum ada. Aman dijalankan berulang kali.' }),
+      h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Periksa dan siapkan sheet', onclick: async (e) => {
+        e.target.disabled = true;
+        try {
+          const r = await panggil('siapkanSheet', { pin: sesi.get().pin });
+          taruh(hasil, h('ul', { class: 'perhatian-list' }, r.catatan.map((c) => h('li', { text: c }))));
+        } catch (err) { taruh(hasil, h('p', { class: 'pesan-galat', text: API.pesanGalat(err) })); }
+        e.target.disabled = false;
+      } }),
+      hasil,
+      h('h3', { text: 'Data kontrak per proyek' }),
+      h('div', { class: 'aksi-baris' }, pg.proyek.map((p) => h('a', { class: 'btn btn-kecil btn-sekunder', href: '#/kontrak/' + encodeURIComponent(p.id), text: p.id })))));
+  }
+
+  /** Data kontrak (sheet KONTRAK): nomor SPK, pemberi kerja, rekening, uang muka, retensi, dan lainnya. */
+  async function halamanKontrak(pid) {
+    const s = wajibDireksi();
+    if (!s) return;
+    muat('Memuat data kontrak…');
+    let r;
+    try { r = await panggil('kontrakBaca', { pin: s.pin, pid: pid }); } catch (err) { galat(err, () => halamanKontrak(pid)); return; }
+    const kolom = r.kolom.map((k) => ({ k: k, el: h('input', { type: 'text', value: k.nilai, id: 'kt-' + k.kunci.replace(/\W+/g, '-') }) }));
+    const galatEl = h('p', { class: 'pesan-galat', role: 'alert' });
+    const tombol = h('button', { class: 'btn btn-besar', type: 'submit', text: 'Simpan data kontrak' });
+    const form = h('form', { class: 'card', novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        galatEl.textContent = '';
+        tombol.disabled = true;
+        const nilai = {};
+        kolom.forEach((x) => { nilai[x.k.kunci] = x.el.value; });
+        try {
+          await panggil('kontrakSimpan', { pin: s.pin, pid: pid, nilai: nilai });
+          pesan('ok', 'Data kontrak ' + pid + ' disimpan.');
+          location.hash = '#/direksi';
+        } catch (err) { galatEl.textContent = API.pesanGalat(err); tombol.disabled = false; }
+      } },
+      kolom.map((x) => h('div', { class: 'field' },
+        h('label', { for: x.el.id, text: x.k.kunci + (x.k.wajib ? ' *' : '') }), x.el,
+        x.k.ket ? h('p', { class: 'kecil muted', text: x.k.ket }) : null)),
+      galatEl, tombol);
+    tampil(h('h1', { text: 'Data kontrak ' + pid }), kembali('#/direksi', '← Ringkasan'),
+      h('p', { class: 'kecil muted', text: 'Tanda * wajib untuk dokumen tagihan. Uang muka dan retensi dipakai untuk menghitung tagihan.' }), form);
+  }
+
+  function tombolKontrak(p) {
+    return h('div', { class: 'card', style: 'margin-top:12px' },
+      h('p', { class: 'kecil muted', text: 'Nomor SPK, pemberi kerja, rekening, uang muka, retensi, dan cara pembayaran dipakai untuk menghitung dan mencetak tagihan.' }),
+      h('a', { class: 'btn btn-sekunder', href: '#/kontrak/' + encodeURIComponent(p.id), text: 'Data kontrak' }));
+  }
+
   // ---------- Router ----------
   function rute() {
     footer();
@@ -997,7 +1566,8 @@
     }
     // tandai menu yang aktif (sidebar dan tab bawah)
     const menuAktif = bagian[0] === 'lapangan' || bagian[0] === 'masuk' && bagian[1] !== 'direksi' ? 'lapangan'
-      : bagian[0] === 'direksi' || bagian[0] === 'masuk' ? 'direksi' : null;
+      : bagian[0] === 'kelola' ? 'kelola'
+      : bagian[0] === 'direksi' || bagian[0] === 'kontrak' || bagian[0] === 'tagihan' || bagian[0] === 'masuk' ? 'direksi' : null;
     document.querySelectorAll('[data-menu]').forEach((a) => {
       if (a.dataset.menu === menuAktif) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -1010,6 +1580,9 @@
       return lapanganMinggu(bagian[1]);
     }
     if (bagian[0] === 'direksi') return direksi();
+    if (bagian[0] === 'kelola') return kelola();
+    if (bagian[0] === 'kontrak') return halamanKontrak(bagian[1]);
+    if (bagian[0] === 'tagihan') return halamanTagihan(bagian[1], bagian[2]);
     return beranda();
   }
 
