@@ -785,8 +785,30 @@
 
   /** Tombol untuk membuka laporan mingguan siap cetak (simpan sebagai PDF lewat browser). */
   function tombolLaporan(p) {
+    const status = h('div', { class: 'kecil', style: 'margin:8px 0' }, 'Memeriksa persetujuan laporan…');
+    const aksi = h('div', { class: 'aksi-baris' });
+    const s = sesi.get();
+    async function segar() {
+      try {
+        const st = await panggil('laporanStatus', { pin: s.pin, pid: p.id });
+        taruh(status, st.disetujui
+          ? 'Laporan minggu ' + st.minggu + ' sudah disetujui Project Manager (' + st.oleh + ', ' + st.waktu + '). Tanda tangan PM tampil di laporan.'
+          : 'Laporan minggu ' + st.minggu + ' belum disetujui Project Manager. Tanda tangan PM belum tampil di cetakan.');
+        taruh(aksi, st.bolehSetuju ? (st.disetujui
+          ? h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Cabut persetujuan', onclick: () => ubahSetuju('laporanCabut') })
+          : h('button', { class: 'btn', type: 'button', text: 'Setujui laporan minggu ' + st.minggu, onclick: () => ubahSetuju('laporanSetujui') })) : null);
+      } catch (err) { taruh(status, API.pesanGalat(err)); }
+    }
+    async function ubahSetuju(aksiNama) {
+      const ya = await dialog({ judul: aksiNama === 'laporanSetujui' ? 'Setujui laporan mingguan?' : 'Cabut persetujuan laporan?', pesan: 'Tanda tangan Project Manager ' + (aksiNama === 'laporanSetujui' ? 'akan tampil' : 'tidak lagi tampil') + ' di cetakan laporan.', ya: aksiNama === 'laporanSetujui' ? 'Setujui' : 'Cabut' });
+      if (!ya) return;
+      try { await panggil(aksiNama, { pin: s.pin, pid: p.id }); } catch (err) { taruh(status, API.pesanGalat(err)); return; }
+      segar();
+    }
+    segar();
     return h('div', { class: 'card', style: 'margin-top:12px' },
       h('p', { class: 'kecil muted', text: 'Paket laporan mingguan: sampul, rekapitulasi bobot, jadwal, dokumentasi, dan uraian bobot per bab. Pilih Cetak lalu Simpan sebagai PDF.' }),
+      status, aksi,
       h('button', { class: 'btn', type: 'button', text: 'Buka laporan mingguan', onclick: () => bukaLaporan(p.id) }));
   }
 
@@ -1297,7 +1319,7 @@
         semua: h('input', { type: 'checkbox', checked: !!(u && u.semua) }),
         aktif: h('input', { type: 'checkbox', checked: u ? u.aktif : true }),
         hak: h('select', null, [['Buat', 'Boleh membuat dokumen tagihan'], ['Lihat', 'Hanya melihat']].map(([v, t]) => h('option', { value: v, text: t, selected: u && u.hak === v }))),
-        approval: h('input', { type: 'checkbox', checked: !!(u && u.approval) }),
+        penyetuju: h('select', null, [['', 'Bukan penyetuju'], ['Direktur Utama', 'Direktur Utama · menyetujui tagihan (tanda tangan di dokumen tagihan)'], ['Project Manager', 'Project Manager · menyetujui laporan mingguan (tanda tangan di laporan)']].map(([v, t]) => h('option', { value: v, text: t, selected: !!u && (u.penyetuju || '') === v }))),
       };
       const kotak = pg.proyek.map((p) => ({ id: p.id, el: h('input', { type: 'checkbox', checked: !!(u && u.proyek.indexOf(p.id) >= 0) }) }));
       const khususDireksi = h('div');
@@ -1307,7 +1329,7 @@
       f.peran.addEventListener('change', atur);
       khususDireksi.append(
         h('div', { class: 'field' }, h('label', { text: 'Hak dokumen tagihan' }), f.hak),
-        h('label', { class: 'cb' }, f.approval, ' Boleh menyetujui dokumen (tanda tangan direktur)'));
+        h('div', { class: 'field' }, h('label', { text: 'Peran persetujuan' }), f.penyetuju));
       const el = h('form', { class: 'card', novalidate: true, style: 'margin-top:12px',
         onsubmit: async (e) => {
           e.preventDefault();
@@ -1316,7 +1338,7 @@
           try {
             const hasil = await panggil('penggunaSimpan', { pin: s.pin, row: u ? u.row : 0, nama: f.nama.value, email: f.email.value, telepon: f.telepon.value,
               peran: f.peran.value, semua: f.semua.checked, proyek: kotak.filter((x) => x.el.checked).map((x) => x.id), aktif: f.aktif.checked,
-              hak: f.hak.value, approval: f.approval.checked });
+              hak: f.hak.value, penyetuju: f.penyetuju.value });
             taruh(formWadah, );
             info.className = 'kecil';
             info.textContent = (u ? 'Perubahan disimpan. ' : 'Pengguna ditambahkan. ') + 'PIN ' + f.nama.value.trim() + ': ' + hasil.pin + ' (catat dan berikan ke yang bersangkutan).';
@@ -1347,7 +1369,7 @@
           return h('tr', { class: u.aktif ? '' : 'nonaktif' },
             h('td', null, h('strong', { text: u.nama }), u.aktif ? null : h('span', { class: 'kecil muted', text: ' (nonaktif)' }),
               u.email ? h('div', { class: 'kecil muted', text: u.email }) : null),
-            h('td', { text: u.peran === 'direksi' ? 'Direksi' + (u.approval ? ' · penyetuju' : '') + (u.hak === 'Lihat' ? ' · hanya lihat' : '') : 'Pengawas' }),
+            h('td', { text: u.peran === 'direksi' ? 'Direksi' + (u.penyetuju ? ' · ' + u.penyetuju : '') + (u.hak === 'Lihat' ? ' · hanya lihat' : '') : 'Pengawas · hanya lihat proyeknya' }),
             h('td', { text: labelProyek(u) }),
             h('td', null, h('code', { text: u.pin || '—' })),
             h('td', null, h('div', { class: 'aksi-baris' },
@@ -1510,6 +1532,9 @@
     const menuAktif = bagian[0] === 'lapangan' || bagian[0] === 'masuk' && bagian[1] !== 'direksi' ? 'lapangan'
       : bagian[0] === 'kelola' ? 'kelola'
       : bagian[0] === 'direksi' || bagian[0] === 'kontrak' || bagian[0] === 'tagihan' || bagian[0] === 'masuk' ? 'direksi' : null;
+    // Menu Kelola hanya untuk direksi (server juga menolak PIN non-direksi).
+    const jadiDireksi = !!(sesi.get() && sesi.get().peran === 'direksi');
+    document.querySelectorAll('[data-menu="kelola"]').forEach((a) => { a.style.display = jadiDireksi ? '' : 'none'; });
     document.querySelectorAll('[data-menu]').forEach((a) => {
       if (a.dataset.menu === menuAktif) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');

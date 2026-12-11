@@ -339,7 +339,7 @@
       h('div', { class: 'dk-rk-tv', text: '100' }), h('div', { class: 'dk-rk-tv', text: koma(t.lalu, 4) }), h('div', { class: 'dk-rk-tv', text: koma(t.ini, 4) }), h('div', { class: 'dk-rk-tv', text: koma(t.sd, 4) }));
     const ttdNode = h('div', { class: 'dk-rk-ttd' },
       h('div', { text: (pr.kotaLaporan || pr.kota || 'Bukaka') + ', ' + pk.tanggalAkhirPendek }), h('div', { class: 'dk-b', text: 'PT. TRI WAHANA KARSA' }),
-      aset && aset.ttdPm ? h('img', { src: aset.ttdPm, alt: '' }) : h('div', { style: 'height:24mm' }),
+      aset && aset.ttdPm && pk.persetujuan && pk.persetujuan.disetujui ? h('img', { src: aset.ttdPm, alt: '' }) : h('div', { style: 'height:24mm' }),
       h('div', { class: 'dk-b', text: pk.namaPm || '' }), h('div', { text: 'Project Manager' }));
     const hasil = [];
     let i = 0, pertama = true;
@@ -454,7 +454,7 @@
     const yBawah = atasTabel + tBulan + tRange + tNomor + tinggi + tRingkas * 5 + 6;
     isi.push(h('div', { class: 'dk-js-ttd', style: 'left:240mm;top:' + yBawah + 'mm;width:66mm' },
       h('div', { text: (pr.kotaLaporan || pr.kota || 'Bukaka') + ', ' + pk.tanggalAkhirPendek }), h('div', { class: 'dk-b', text: 'PT. TRI WAHANA KARSA' }),
-      aset && aset.ttdDirektur ? h('img', { src: aset.ttdDirektur, alt: '' }) : h('div', { style: 'height:16mm' }),
+      aset && aset.ttdPm && pk.persetujuan && pk.persetujuan.disetujui ? h('img', { src: aset.ttdPm, alt: '' }) : h('div', { style: 'height:16mm' }),
       h('div', { class: 'dk-b', text: pk.namaPm || '' }), h('div', { text: 'Project Manager' })));
     return h('section', { class: 'dk-page dk-lanskap' },
       h('div', { class: 'dk-wm', style: 'left:105mm;top:55mm;width:120mm' }, svgDari(LOGO_MARK)),
