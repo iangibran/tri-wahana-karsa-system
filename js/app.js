@@ -758,6 +758,7 @@
       h('h2', { text: 'Tagihan' }),
       panelTagihan(p),
       tombolKontrak(p),
+      formSampul(p),
       tombolLaporan(p),
       formFoto(p),
       h('h2', { text: 'Kontrak' }),
@@ -785,17 +786,17 @@
   /** Tombol untuk membuka laporan mingguan siap cetak (simpan sebagai PDF lewat browser). */
   function tombolLaporan(p) {
     return h('div', { class: 'card', style: 'margin-top:12px' },
-      h('p', { class: 'kecil muted', text: 'Laporan mingguan: sampul, rekapitulasi bobot, dan uraian pekerjaan. Pilih Cetak lalu Simpan sebagai PDF.' }),
+      h('p', { class: 'kecil muted', text: 'Paket laporan mingguan: sampul, rekapitulasi bobot, jadwal, dokumentasi, dan uraian bobot per bab. Pilih Cetak lalu Simpan sebagai PDF.' }),
       h('button', { class: 'btn', type: 'button', text: 'Buka laporan mingguan', onclick: () => bukaLaporan(p.id) }));
   }
 
   /** Mengecilkan foto di browser (maks. 1024 px, JPEG) sebelum dikirim ke server. */
-  function resizeFoto(berkas) {
+  function resizeFoto(berkas, batas) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(berkas);
       const img = new Image();
       img.onload = () => {
-        const skala = Math.min(1, 1024 / Math.max(img.width, img.height));
+        const skala = Math.min(1, (batas || 1024) / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
         c.width = Math.round(img.width * skala);
         c.height = Math.round(img.height * skala);
@@ -808,13 +809,19 @@
     });
   }
 
-  /** Formulir unggah foto dokumentasi untuk satu minggu. */
+  /** Formulir unggah foto dokumentasi untuk satu minggu, dengan keterangan per foto. */
   function formFoto(p, mingguTetap) {
     const status = h('p', { class: 'kecil', 'aria-live': 'polite' });
     const minggu = h('input', { type: 'number', min: '1', value: String(mingguTetap || p.minggu || 1), style: 'width:100px' });
     if (mingguTetap) minggu.readOnly = true;
     const berkas = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': 'Pilih foto dokumentasi' });
+    const daftarKet = h('div', { class: 'daftar-ket' });
     const tombol = h('button', { class: 'btn', type: 'button', text: 'Unggah foto' });
+    let kolomKet = [];
+    berkas.addEventListener('change', () => {
+      kolomKet = Array.from(berkas.files || []).map((f, i) => h('input', { type: 'text', maxlength: '120', placeholder: 'Keterangan foto ' + (i + 1) + ', mis. Pek. Cat Eksterior', 'aria-label': 'Keterangan ' + f.name }));
+      daftarKet.replaceChildren(...kolomKet.map((k, i) => h('div', { class: 'field', style: 'margin:6px 0' }, h('label', { class: 'kecil muted', text: berkas.files[i].name }), k)));
+    });
     tombol.addEventListener('click', async () => {
       const daftar = Array.from(berkas.files || []);
       if (!daftar.length) { status.textContent = 'Pilih foto dulu.'; return; }
@@ -824,11 +831,13 @@
         for (let i = 0; i < daftar.length; i++) {
           status.textContent = 'Mengunggah ' + (i + 1) + ' dari ' + daftar.length + '…';
           const foto = await resizeFoto(daftar[i]);
-          await panggil('unggahFoto', { pin: sesi.get().pin, pid: p.id, minggu: Number(minggu.value), foto: foto });
+          await panggil('unggahFoto', { pin: sesi.get().pin, pid: p.id, minggu: Number(minggu.value), foto: foto, keterangan: kolomKet[i] ? kolomKet[i].value.trim() : '' });
           sukses++;
         }
         status.textContent = sukses + ' foto diunggah untuk minggu ' + minggu.value + '.';
         berkas.value = '';
+        daftarKet.replaceChildren();
+        kolomKet = [];
       } catch (err) {
         status.textContent = sukses + ' foto diunggah. Galat: ' + API.pesanGalat(err);
       } finally {
@@ -836,8 +845,30 @@
       }
     });
     return h('div', { class: 'card', style: 'margin-top:12px' },
-      h('p', { class: 'kecil muted', text: 'Dokumentasi foto mingguan. Foto dikecilkan otomatis sebelum diunggah.' }),
+      h('p', { class: 'kecil muted', text: 'Dokumentasi foto mingguan. Foto dikecilkan otomatis. Keterangan tampil di bawah foto pada laporan.' }),
       h('div', { class: 'field' }, h('label', { text: 'Minggu' }), minggu),
+      berkas, daftarKet, h('div', { style: 'margin-top:8px' }, tombol), status);
+  }
+
+  /** Foto sampul proyek (render atau foto bangunan) untuk sampul laporan dan penagihan. */
+  function formSampul(p) {
+    const status = h('p', { class: 'kecil', 'aria-live': 'polite' });
+    const berkas = h('input', { type: 'file', accept: 'image/*', 'aria-label': 'Pilih foto sampul' });
+    const tombol = h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Unggah foto sampul' });
+    tombol.addEventListener('click', async () => {
+      const f = berkas.files && berkas.files[0];
+      if (!f) { status.textContent = 'Pilih foto dulu.'; return; }
+      tombol.disabled = true;
+      status.textContent = 'Mengunggah…';
+      try {
+        const foto = await resizeFoto(f, 1800);
+        await panggil('sampulUnggah', { pin: sesi.get().pin, pid: p.id, foto: foto });
+        status.textContent = 'Foto sampul tersimpan.';
+        berkas.value = '';
+      } catch (err) { status.textContent = API.pesanGalat(err); } finally { tombol.disabled = false; }
+    });
+    return h('div', { class: 'card', style: 'margin-top:12px' },
+      h('p', { class: 'kecil muted', text: 'Foto sampul proyek: tampil di sampul laporan mingguan dan permohonan pembayaran. Disimpan di folder laporan proyek.' }),
       berkas, h('div', { style: 'margin-top:8px' }, tombol), status);
   }
 
@@ -846,71 +877,40 @@
   }
 
   /** Menampilkan laporan mingguan dari server sebagai halaman yang siap dicetak. */
+  let asetCetak = null;
+  /** Font dan tanda tangan untuk halaman cetak; dimuat sekali per sesi. */
+  async function muatAsetCetak() {
+    if (!asetCetak) {
+      asetCetak = await panggil('asetCetak', { pin: sesi.get().pin });
+      window.TWK_CETAK.pasangFont(asetCetak);
+    }
+    return asetCetak;
+  }
+  /** Mengecilkan pratinjau halaman cetak agar muat di layar sempit (tidak mempengaruhi cetakan). */
+  function skalakanCetak(wadah) {
+    const dok = wadah.querySelector('.dk-dok');
+    if (!dok) return;
+    const lebar = Math.max(wadah.clientWidth, 320) - 24;
+    dok.style.zoom = String(Math.min(1, lebar / 1125));
+  }
+  function halamanCetak(judulBalik, hashBalik, isi) {
+    const wadah = h('div', { id: 'laporan-cetak', class: 'dk-root' }, isi);
+    tampil(
+      h('div', { class: 'no-print' }, kembali(hashBalik, judulBalik),
+        h('button', { class: 'btn', type: 'button', text: 'Cetak / simpan PDF', onclick: () => window.print() }),
+        h('p', { class: 'kecil muted', text: 'Pilih Cetak, atur kertas A4 tanpa margin dan aktifkan "Grafik latar belakang", lalu Simpan sebagai PDF.' })),
+      wadah);
+    skalakanCetak(wadah);
+  }
+
+  /** Paket laporan mingguan siap cetak (sampul, rekapitulasi, jadwal, dokumentasi, uraian bobot). */
   async function bukaLaporan(pid, minggu) {
-    muat('Menyiapkan laporan…');
+    const s = sesi.get();
+    muat('Menyiapkan laporan… (memuat font dan foto, bisa beberapa detik)');
     try {
-      const r = await panggil('laporan', { pin: sesi.get().pin, pid: pid, minggu: minggu });
-      const realisasi = r.bagian.reduce((s, b) => s + b.sd, 0);
-      const rekap = h('table', null,
-        h('thead', null, h('tr', null, h('th', { text: 'No' }), h('th', { text: 'Uraian pekerjaan' }),
-          h('th', { class: 'angka', text: 'Bobot (%)' }), h('th', { class: 'angka', text: 'Minggu lalu (%)' }),
-          h('th', { class: 'angka', text: 'Minggu ini (%)' }), h('th', { class: 'angka', text: 's/d minggu ini (%)' }))),
-        h('tbody', null, r.bagian.map((b) => h('tr', null,
-          h('td', { text: b.no }), h('td', { text: b.nama }),
-          h('td', { class: 'angka', text: angkaLaporan(b.bobot) }),
-          h('td', { class: 'angka', text: angkaLaporan(b.lalu) }),
-          h('td', { class: 'angka', text: angkaLaporan(b.ini) }),
-          h('td', { class: 'angka', text: angkaLaporan(b.sd) })))),
-        h('tfoot', null, h('tr', null, h('th', { colspan: '2', text: 'Total' }),
-          h('th', { class: 'angka', text: angkaLaporan(r.bagian.reduce((s, b) => s + b.bobot, 0)) }),
-          h('th', { class: 'angka', text: angkaLaporan(r.bagian.reduce((s, b) => s + b.lalu, 0)) }),
-          h('th', { class: 'angka', text: angkaLaporan(r.bagian.reduce((s, b) => s + b.ini, 0)) }),
-          h('th', { class: 'angka', text: angkaLaporan(realisasi) }))));
-      const uraian = r.bagian.map((b) => h('div', null,
-        h('h3', { text: b.no + '. ' + b.nama }),
-        h('table', null,
-          h('thead', null, h('tr', null, h('th', { text: 'No' }), h('th', { text: 'Uraian' }),
-            h('th', { class: 'angka', text: 'Bobot (%)' }), h('th', { class: 'angka', text: 'Fisik lalu (%)' }),
-            h('th', { class: 'angka', text: 'Fisik s/d (%)' }))),
-          h('tbody', null, b.items.map((it) => h('tr', null,
-            h('td', { text: it.no }), h('td', { text: it.uraian }),
-            h('td', { class: 'angka', text: angkaLaporan(it.bobot) }),
-            h('td', { class: 'angka', text: angkaLaporan(it.fLalu) }),
-            h('td', { class: 'angka', text: angkaLaporan(it.fSd) })))))));
-      const fotoRows = r.foto || [];
-      const dokumentasi = fotoRows.length
-        ? h('div', { class: 'foto-grid' }, fotoRows.map((src, i) => h('img', { src: src, alt: 'Dokumentasi ' + (i + 1) })))
-        : h('p', { class: 'kecil muted', text: 'Belum ada foto untuk minggu ini.' });
-      const kurvaRows = r.kurva || [];
-      const jadwal = h('div', null,
-        r.jadwal && r.jadwal.bagian && r.jadwal.bagian.length ? h('div', null, h('h3', { text: 'Jadwal per bagian' }), ganttBagian(r.jadwal)) : null,
-        h('div', { class: 'card' }, kurvaSvg(kurvaRows)),
-        h('table', null,
-          h('thead', null, h('tr', null, h('th', { text: 'Minggu' }), h('th', { class: 'angka', text: 'Rencana (%)' }), h('th', { class: 'angka', text: 'Aktual (%)' }))),
-          h('tbody', null, kurvaRows.map((k) => h('tr', null,
-            h('td', { text: String(k[0]) }),
-            h('td', { class: 'angka', text: k[2] == null ? '—' : angkaLaporan(k[2]) }),
-            h('td', { class: 'angka', text: k[1] == null ? '—' : angkaLaporan(k[1]) }))))));
-      tampil(
-        h('div', { class: 'no-print' },
-          kembali('#/direksi', '← Ringkasan'),
-          h('button', { class: 'btn', type: 'button', text: 'Cetak / simpan PDF', onclick: () => window.print() })),
-        h('div', { id: 'laporan-cetak', class: 'laporan' },
-          h('div', { class: 'sampul' },
-            h('p', { class: 'kecil', text: 'PT. TRI WAHANA KARSA · General Contractor' }),
-            h('p', { class: 'kecil', text: 'MINGGU KE-' + r.minggu }),
-            h('h1', { text: 'Laporan Progres Mingguan' }),
-            h('h2', { text: r.nama }),
-            h('p', { text: (r.lokasi || '') + (r.periode ? ' · ' + r.periode : '') }),
-            h('p', { class: 'kecil', text: 'Realisasi s/d minggu ini: ' + angkaLaporan(realisasi) + '%' })),
-          h('h2', { text: 'Rekapitulasi bobot pekerjaan' }),
-          rekap,
-          h('h2', { text: 'Jadwal dan kurva progres' }),
-          jadwal,
-          h('h2', { text: 'Uraian pekerjaan' }),
-          uraian,
-          h('h2', { text: 'Dokumentasi' }),
-          dokumentasi));
+      const aset = await muatAsetCetak();
+      const pk = await panggil('paketLaporan', { pin: s.pin, pid: pid, minggu: minggu });
+      halamanCetak('← Ringkasan', '#/direksi', window.TWK_CETAK.paketLaporan(pk, aset));
     } catch (err) {
       galat(err, () => bukaLaporan(pid, minggu));
     }
@@ -1209,76 +1209,18 @@
     return wadah;
   }
 
-  /** Halaman cetak invoice dan sertifikasi pembayaran. */
+  /** Paket penagihan siap cetak: sampul, invoice, sertifikasi, berita acara, lalu laporan mingguan. */
   async function halamanTagihan(pid, row) {
     const s = wajibDireksi();
     if (!s) return;
-    muat('Menyiapkan dokumen…');
-    let r;
-    try { r = await panggil('dokumenCetak', { pin: s.pin, pid: pid, row: Number(row) }); } catch (err) { galat(err, () => halamanTagihan(pid, row)); return; }
-    const k = r.kontrak, a = r.angka, dk = r.dok;
-    const rp = (v) => T.rupiah(v);
-    const dp = /uang muka/i.test(dk.termin);
-    const disetujui = ['Disetujui', 'Diajukan', 'Lunas'].indexOf(dk.status) >= 0;
-    const kota = r.proyek.kota || 'Makassar';
-    const baris = (a1, b1, tebal) => h('tr', { class: tebal ? 'tebal' : '' }, h('td', { text: a1 }), h('td', { class: 'angka', text: b1 }));
-    const blokTtd = (judul, nama, jabatan, gambar) => h('div', { class: 'ttd' },
-      h('p', { text: judul }),
-      h('div', { class: 'ttd-ruang' }, gambar ? h('img', { src: gambar, alt: 'Tanda tangan' }) : null),
-      h('p', { class: 'ttd-nama', text: nama ? '( ' + nama + ' )' : '(                              )' }),
-      jabatan ? h('p', { class: 'kecil', text: jabatan }) : null);
-    const cap = !disetujui ? h('div', { class: 'cap-draf', text: dk.status === 'Dibuat' ? 'DRAF · menunggu persetujuan direksi' : 'TIDAK BERLAKU · ' + dk.status.toUpperCase() }) : null;
-
-    const invoice = h('section', { class: 'halaman' }, cap,
-      h('div', { class: 'kop' },
-        h('div', null, h('strong', { text: 'PT. TRI WAHANA KARSA' }), h('p', { class: 'kecil', text: 'General Contractor' })),
-        h('div', { class: 'kanan' }, h('h1', { text: 'INVOICE' }), h('p', { text: 'No. ' + dk.invoice }), h('p', { text: tglTeks(dk.tanggal) }))),
-      h('div', { class: 'kepada' }, h('p', { class: 'kecil', text: 'Kepada Yth.' }), h('strong', { text: k.pemberi || '(isi Pemberi Kerja di Data kontrak)' }),
-        h('p', { text: [k.alamat1, k.alamat2].filter(String).join(' ') })),
-      h('p', { text: 'No. Kontrak / SPK: ' + (k.noKontrak || '—') + (k.tglKontrak ? ' · ' + k.tglKontrak : '') }),
-      h('table', { class: 'rinci' },
-        h('thead', null, h('tr', null, h('th', { text: 'Uraian' }), h('th', { class: 'angka', text: 'Jumlah (Rp)' }))),
-        h('tbody', null,
-          h('tr', null, h('td', null, h('strong', { text: k.uraian1 }), h('br'), k.uraian2 || '', h('br'),
-            dp ? 'Uang muka' : dk.termin + ' · progres ' + pctTeks(dk.bobot, 3) + (dk.minggu ? ' (minggu ke-' + dk.minggu + ')' : '')),
-          h('td', { class: 'angka', text: rp(a.nilaiKemajuan) })),
-          dp ? null : baris('Dikurangi: telah ditagih sebelumnya', '− ' + rp(a.telah)),
-          dp ? null : baris('Dikurangi: pengembalian uang muka', '− ' + rp(a.dpKembali)),
-          dp ? null : baris('Dikurangi: retensi', '− ' + rp(a.retensi)),
-          baris('Jumlah yang ditagih', rp(a.dibulatkan), true))),
-      h('p', { class: 'terbilang', text: 'Terbilang: ' + r.terbilang }),
-      h('p', null, 'Pembayaran ditransfer ke ', h('strong', { text: (k.bank || '—') + ', No. Rekening ' + (k.rekening || '—') }), ' a.n. PT. Tri Wahana Karsa.'),
-      h('div', { class: 'ttd-kanan' }, h('p', { text: kota + ', ' + tglTeks(dk.tanggal) }),
-        blokTtd('PT. TRI WAHANA KARSA', k.direktur, 'Direktur', disetujui ? r.ttd : '')),
-      disetujui ? h('p', { class: 'kecil muted', text: 'Disetujui oleh ' + dk.setujuOleh + ' pada ' + dk.setujuWaktu + '.' }) : null);
-
-    const sert = h('section', { class: 'halaman' }, cap,
-      h('h1', { class: 'tengah', text: 'SERTIFIKASI PEMBAYARAN' + (dk.ke ? ' KE-' + dk.ke : '') }),
-      h('p', { class: 'tengah', text: k.jenis || r.proyek.nama }),
-      h('p', { class: 'tengah kecil', text: r.proyek.nama + ' · ' + (r.proyek.lokasi || '') }),
-      h('table', { class: 'rinci' }, h('tbody', null,
-        baris('Nilai kontrak awal', rp(a.kontrakAwal)),
-        baris('Adendum disetujui', rp(a.adendum)),
-        baris('Nilai kontrak akhir', rp(a.kontrakAkhir), true),
-        baris('Uang muka', rp(a.dp)),
-        baris(dp ? 'Tagihan uang muka' : 'Progres fisik ' + pctTeks(dk.bobot, 3) + ' → nilai kemajuan', rp(a.nilaiKemajuan)),
-        baris('Telah diterima sebelumnya', rp(a.telah)),
-        baris('Pengembalian uang muka', rp(a.dpKembali)),
-        baris('Retensi', rp(a.retensi)),
-        baris('Jumlah tagihan', rp(a.jumlah), true),
-        baris('Dibulatkan', rp(a.dibulatkan), true),
-        baris('Sisa nilai kontrak', rp(a.sisa)))),
-      h('div', { class: 'ttd-grid' },
-        blokTtd('Disetujui', k.setujuNama, [k.setujuJabatan, k.setujuInstansi].filter(String).join(', '), ''),
-        blokTtd('Diperiksa', k.periksaNama, [k.periksaJabatan, k.periksaInstansi].filter(String).join(', '), ''),
-        blokTtd('Dibuat oleh', k.pm, 'Project Manager', ''),
-        blokTtd('Mengetahui', k.direkturSert || k.direktur, 'Direktur', disetujui ? r.ttd : '')));
-
-    tampil(
-      h('div', { class: 'no-print' }, kembali('#/direksi', '← Ringkasan'),
-        h('button', { class: 'btn', type: 'button', text: 'Cetak / simpan PDF', onclick: () => window.print() }),
-        h('p', { class: 'kecil muted', text: 'Pilih Cetak, lalu Simpan sebagai PDF. Tanda tangan hanya muncul setelah dokumen disetujui.' })),
-      h('div', { id: 'laporan-cetak', class: 'laporan dokumen' }, invoice, sert));
+    muat('Menyiapkan dokumen… (memuat font dan foto, bisa beberapa detik)');
+    try {
+      const aset = await muatAsetCetak();
+      const dk = await panggil('dokumenCetak', { pin: s.pin, pid: pid, row: Number(row) });
+      halamanCetak('← Ringkasan', '#/direksi', window.TWK_CETAK.paketTagihan(dk, aset));
+    } catch (err) {
+      galat(err, () => halamanTagihan(pid, row));
+    }
   }
 
   /** Jadwal per bagian: kotak biru muda = rencana, biru tua = minggu yang benar-benar ada kemajuan. */
