@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Mind Map · Alur Sistem Laporan Proyek Tri Wahana Karsa</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; background: #f4f6f8; color: #1d2b36; height: 100vh; display: flex; flex-direction: column; }
+  header { background: #0e2b36; color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  button { font: inherit; font-size: 13px; padding: 6px 11px; border: 0; border-radius: 7px; background: #1f6f8b; color: #fff; cursor: pointer; }
+  button:hover { background: #2a86a8; } button.merah { background: #b3402f; } button.abu { background: #51636f; }
+  button:disabled { opacity: .4; cursor: default; }
+  .sp { flex: 1; }
+  #info { font-size: 12px; opacity: .8; }
+  #kanvas { flex: 1; overflow: auto; position: relative; }
+  #dunia { position: relative; transform-origin: 0 0; }
+  svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .nd { position: absolute; padding: 6px 12px; border-radius: 9px; font-size: 13px; line-height: 1.25; background: #fff; border: 2px solid #1f6f8b; cursor: pointer; max-width: 260px; min-width: 60px; box-shadow: 0 1px 3px rgba(0,0,0,.12); user-select: none; }
+  .nd.d0 { background: #0e2b36; color: #fff; border-color: #0e2b36; font-size: 15px; font-weight: 700; padding: 10px 16px; }
+  .nd.d1 { color: #fff; font-weight: 600; }
+  .nd.sel { outline: 3px solid #f08a24; outline-offset: 2px; }
+  .nd .cat { display: block; margin-top: 4px; font-size: 11.5px; font-style: italic; color: #8a5a00; background: #fff4d6; border-radius: 5px; padding: 2px 6px; }
+  .nd.d1 .cat { color: #5b3b00; }
+  .nd .kcl { position: absolute; right: -9px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #1d2b36; border: 1.5px solid #51636f; font-size: 11px; line-height: 15px; text-align: center; }
+  .nd .edit { width: 100%; min-width: 120px; font: inherit; border: 1px solid #f08a24; border-radius: 5px; padding: 2px 4px; color: #000; }
+  #panduan { background: #fff; border-top: 1px solid #d5dce1; padding: 7px 16px; font-size: 12px; color: #51636f; }
+  .warna { display: inline-flex; gap: 4px; align-items: center; }
+  .warna i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; display: inline-block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mind Map · Alur Sistem Laporan Proyek</h1>
+  <button id="bAnak" title="Tab">+ Anak</button>
+  <button id="bSdr" title="Enter">+ Saudara</button>
+  <button id="bUbah" title="Klik dua kali / F2">Ubah teks</button>
+  <button id="bCat">Catatan / Input</button>
+  <button id="bHapus" class="merah" title="Delete">Hapus</button>
+  <span class="warna" id="warna"></span>
+  <span class="sp"></span>
+  <button id="bBuka" class="abu">Buka semua</button>
+  <button id="bTutup" class="abu">Ringkas</button>
+  <button id="bZ1" class="abu">−</button><button id="bZ2" class="abu">+</button>
+  <button id="bEks" class="abu">Simpan berkas</button>
+  <button id="bImp" class="abu">Buka berkas</button>
+  <button id="bReset" class="merah">Kembalikan awal</button>
+  <input type="file" id="berkas" accept=".json" hidden>
+</header>
+<div id="kanvas"><div id="dunia"><svg id="garis"></svg></div></div>
+<div id="panduan">Klik kotak untuk memilih. <b>Klik dua kali</b> = ubah teks · <b>Tab</b> = tambah anak · <b>Enter</b> = tambah saudara · <b>Delete</b> = hapus · tanda <b>±</b> di kanan kotak = lipat/buka cabang. Isi <b>Catatan / Input</b> untuk memberi masukan pada kotak yang dipilih (tampil kuning). Perubahan tersimpan otomatis di browser ini; pakai <b>Simpan berkas</b> untuk membagikan.</div>
+
+<script>
+const WARNA = ['#1f6f8b', '#e8862a', '#2e8b57', '#8a4fb3', '#c0392b', '#5b6f7c'];
+const AWAL = {
+  t: 'Laporan Proyek · Tri Wahana Karsa', c: [
+    { t: '1. Pengguna dan akses', w: 0, c: [
+      { t: 'Pengawas (PIN 6 angka)', c: [{ t: 'Isi progres mingguan' }, { t: 'Unggah foto + keterangan per foto' }, { t: 'Hak Lihat per proyek (kolom Hak)' }] },
+      { t: 'Direksi (PIN 6 angka)', c: [
+        { t: 'Direktur Utama', c: [{ t: 'Section approval tagihan' }, { t: 'Output: tanda tangan di setiap dokumen tagihan yang butuh ttd (invoice, sertifikasi)' }] },
+        { t: 'Project Manager', c: [{ t: 'Section approval laporan mingguan' }, { t: 'Output: tanda tangan di setiap laporan yang butuh ttd (rekap, time schedule, berita acara)' }] },
+        { t: 'Ringkasan proyek, nilai, tagihan' },
+      ] },
+      { t: 'Kelola pengguna: hanya bisa diakses direksi', c: [{ t: 'Tambah / ubah PIN, telepon' }, { t: 'Proyek yang boleh diakses' }, { t: 'Peran persetujuan: Direktur Utama / Project Manager' }] },
+    ] },
+    { t: '2. Proyek baru', w: 1, c: [
+      { t: 'Siapa yang boleh membuat', c: [{ t: 'Semua direksi dengan Hak = Buat (Direktur Utama, PM, dll.)' }, { t: 'Direksi Hak Lihat dan pengawas: tombol "+ Tambah proyek" tidak muncul, server menolak' }] },
+      { t: 'Unggah RAB Excel', c: [{ t: 'Pakai kolom H (harga satuan setelah faktor)' }, { t: 'JUMLAH = VOL x H' }] },
+      { t: 'Bobot per item dihitung otomatis dari RAB' },
+      { t: 'Jadwal / kurva S otomatis dari bobot', c: [{ t: 'Tiap sub bagian dapat jendela minggu sesuai urutan RAB, lebar sebanding bobot (min. 2 minggu)' }, { t: 'Bobot disebar berbentuk S di jendelanya; total tepat 100% di minggu terakhir' }, { t: 'Disimpan di sheet RENCANA; boleh disunting manual di sheet' }] },
+      { t: 'Data kontrak wajib lengkap dulu', c: [{ t: 'SPK, pemberi kerja + alamat, jenis pekerjaan, uraian invoice, kota, bank, rekening, retensi, cara bayar, kode invoice, nama PM dan Direktur' }, { t: 'Selama belum lengkap: tagihan dan cetak dokumen tagihan ditahan, banner + tautan "Lengkapi data kontrak"' }, { t: 'Setelah proyek disimpan, layar langsung pindah ke Data kontrak' }, { t: 'Laporan mingguan tetap bisa diisi pengawas' }] },
+      { t: 'Foto sampul proyek (SAMPUL.jpg)', n: 'Belum diunggah di server uji' },
+    ] },
+    { t: '3. Alur mingguan', w: 2, c: [
+      { t: 'Pengingat ke pengawas (WhatsApp / salin pesan)' },
+      { t: 'Pengawas isi progres + foto' },
+      { t: 'Kirim ke PM' },
+      { t: 'Direksi lihat ringkasan' },
+      { t: 'Kunci minggu (buka kembali dengan catatan)' },
+      { t: 'Cetak laporan mingguan' },
+    ] },
+    { t: '4. Tagihan', w: 3, c: [
+      { t: 'Pilih jenis: Termin / Uang muka / Serah terima' },
+      { t: 'Hitung: bobot, DP, retensi, pembulatan' },
+      { t: 'Buat dokumen → status Dibuat' },
+      { t: 'Setujui (hak Approval) atau Tolak' },
+      { t: 'Ajukan ke pemberi kerja → Diajukan' },
+      { t: 'Tandai Lunas' },
+      { t: 'Batalkan (status Batal)' },
+      { t: '"Sudah ditagih" dihitung dari sheet TAGIHAN' },
+    ] },
+    { t: '5. Dokumen cetak (PDF)', w: 4, c: [
+      { t: 'Paket penagihan (±21 hlm)', c: [{ t: 'Sampul Permohonan Pembayaran' }, { t: 'Invoice' }, { t: 'Sertifikasi' }, { t: 'Berita Acara Kemajuan / Serah Terima' }, { t: 'Lalu paket laporan mingguan' }] },
+      { t: 'Paket laporan mingguan (±17 hlm)', c: [{ t: 'Sampul Weekly Progress' }, { t: 'Rekapitulasi bobot' }, { t: 'Time schedule (lanskap, kurva, deviasi)' }, { t: 'Dokumentasi foto' }, { t: 'Sampul bab + uraian bobot per bab' }] },
+      { t: 'Font Maison Neue / Montserrat + TTD dari Drive' },
+      { t: 'Cetak lewat browser → simpan PDF' },
+    ] },
+    { t: '6. Teknis', w: 5, c: [
+      { t: 'Frontend: halaman satu file (GitHub, cabang ui-modern-v2)' },
+      { t: 'Server: Apps Script Web App (doPost JSON)' },
+      { t: 'Data: Google Sheet (PROYEK, ITEM, PENGAWAS, TAGIHAN, DOKUMEN_TAGIHAN, KONTRAK, STATUS_MINGGU)' },
+      { t: 'Drive: foto, font, tanda tangan' },
+      { t: 'Uji hanya di salinan "API Uji Laporan" (jangan Master)' },
+    ] },
+    { t: '7. Belum selesai / butuh input Bapak', w: 4, c: [
+      { t: 'Cek tampilan dengan data sungguhan (versi 39)' },
+      { t: 'TTD-PM.png di folder template' },
+      { t: 'Judul pendek sampul bab', n: 'Sekarang memakai nama Halaman Uraian' },
+      { t: 'Kolom Hari Raya di time schedule' },
+      { t: 'Email pengingat otomatis (butuh izin tambahan)' },
+      { t: 'Pindah ke Master setelah uji selesai' },
+    ] },
+  ],
+};
+
+let pohon, terpilih = null, zoom = 1, idN = 0;
+const KEY = 'twk-mindmap-v2';
+const salin = (o) => JSON.parse(JSON.stringify(o));
+function siapkan(n, induk, depth, w) {
+  n.id = ++idN; n.p = induk; n.d = depth;
+  if (depth === 1 && n.w == null) n.w = 0;
+  n.c = (n.c || []);
+  n.c.forEach((x) => { x.w = x.w != null ? x.w : n.w; siapkan(x, n, depth + 1); });
+}
+function bersih(n) { return { t: n.t, w: n.w, n: n.n || undefined, k: n.k || undefined, c: n.c.map(bersih) }; }
+function simpan() { try { localStorage.setItem(KEY, JSON.stringify(bersih(pohon))); } catch (e) {} }
+function muat(data) { idN = 0; pohon = salin(data); pohon.c = pohon.c || []; siapkan(pohon, null, 0); terpilih = pohon; gambar(); }
+function awal() { try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch (e) {} return AWAL; }
+
+const dunia = document.getElementById('dunia'), svg = document.getElementById('garis');
+const LEBAR_KOL = 300, TINGGI = 34, JARAK = 10;
+function ukur(n) { // tinggi tiap node (perkiraan) lalu posisi
+  const baris = Math.max(1, Math.ceil(n.t.length / 30));
+  n.h = 28 + (baris - 1) * 16 + (n.n ? 22 : 0);
+  if (n.k && n.c.length) { n.sub = n.h; return; }
+  const anak = n.k ? [] : n.c;
+  anak.forEach(ukur);
+  const jml = anak.reduce((s, x) => s + x.sub, 0) + Math.max(0, anak.length - 1) * JARAK;
+  n.sub = Math.max(n.h, jml);
+}
+function tata(n, x, yAtas) {
+  n.x = x; n.y = yAtas + (n.sub - n.h) / 2;
+  if (n.k) return;
+  let y = yAtas + (n.sub - (n.c.reduce((s, a) => s + a.sub, 0) + Math.max(0, n.c.length - 1) * JARAK)) / 2;
+  n.c.forEach((a) => { tata(a, x + LEBAR_KOL * (n === pohon ? 0.9 : 1), y); y += a.sub + JARAK; });
+}
+function warnaDari(n) { return WARNA[(n.w || 0) % WARNA.length]; }
+function gambar() {
+  ukur(pohon); tata(pohon, 24, 24);
+  [...dunia.querySelectorAll('.nd')].forEach((e) => e.remove());
+  svg.innerHTML = '';
+  let maxX = 0, maxY = 0;
+  (function rend(n) {
+    const e = document.createElement('div');
+    e.className = 'nd d' + Math.min(n.d, 2) + (n === terpilih ? ' sel' : '');
+    e.style.left = n.x + 'px'; e.style.top = n.y + 'px'; e.style.width = n.d === 0 ? 'auto' : '230px';
+    if (n.d >= 1) { e.style.borderColor = warnaDari(n); if (n.d === 1) e.style.background = warnaDari(n); }
+    const tt = document.createElement('span'); tt.textContent = n.t; e.appendChild(tt);
+    if (n.n) { const c = document.createElement('span'); c.className = 'cat'; c.textContent = '✎ ' + n.n; e.appendChild(c); }
+    if (n.c.length) { const k = document.createElement('span'); k.className = 'kcl'; k.textContent = n.k ? '+' : '−'; k.onclick = (ev) => { ev.stopPropagation(); n.k = !n.k; simpan(); gambar(); }; e.appendChild(k); }
+    e.onclick = (ev) => { ev.stopPropagation(); terpilih = n; gambar(); };
+    e.ondblclick = (ev) => { ev.stopPropagation(); ubah(n); };
+    dunia.appendChild(e);
+    n.el = e; n.w2 = e.offsetWidth; n.h2 = e.offsetHeight;
+    maxX = Math.max(maxX, n.x + n.w2 + 40); maxY = Math.max(maxY, n.y + n.h2 + 40);
+    if (!n.k) n.c.forEach(rend);
+  })(pohon);
+  (function garis(n) {
+    if (n.k) return;
+    n.c.forEach((a) => {
+      const x1 = n.x + n.w2, y1 = n.y + n.h2 / 2, x2 = a.x, y2 = a.y + (a.h2 || 28) / 2;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const mx = (x1 + x2) / 2;
+      p.setAttribute('d', `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+      p.setAttribute('fill', 'none'); p.setAttribute('stroke', warnaDari(a)); p.setAttribute('stroke-width', 2);
+      svg.appendChild(p); garis(a);
+    });
+  })(pohon);
+  svg.setAttribute('width', maxX); svg.setAttribute('height', maxY);
+  dunia.style.width = maxX + 'px'; dunia.style.height = maxY + 'px';
+  dunia.style.transform = `scale(${zoom})`;
+  document.getElementById('bHapus').disabled = terpilih === pohon;
+  document.getElementById('bSdr').disabled = terpilih === pohon;
+}
+function ubah(n) {
+  const e = n.el, tt = e.firstChild; const inp = document.createElement('input'); inp.className = 'edit'; inp.value = n.t;
+  e.replaceChild(inp, tt); inp.focus(); inp.select();
+  const selesai = (ok) => { if (ok && inp.value.trim()) n.t = inp.value.trim(); simpan(); gambar(); };
+  inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') selesai(true); if (ev.key === 'Escape') selesai(false); };
+  inp.onblur = () => selesai(true); inp.onclick = (ev) => ev.stopPropagation();
+}
+function tambahAnak() { const a = { t: 'Cabang baru', c: [], w: terpilih.w, p: terpilih, d: terpilih.d + 1, id: ++idN }; terpilih.k = false; terpilih.c.push(a); terpilih = a; simpan(); gambar(); ubah(a); }
+function tambahSaudara() { if (terpilih === pohon) return; const p = terpilih.p; const a = { t: 'Cabang baru', c: [], w: terpilih.w, p, d: terpilih.d, id: ++idN }; if (p === pohon) a.w = (p.c.length) % WARNA.length; p.c.splice(p.c.indexOf(terpilih) + 1, 0, a); terpilih = a; simpan(); gambar(); ubah(a); }
+function hapus() { if (terpilih === pohon) return; if (!confirm('Hapus "' + terpilih.t + '" beserta isinya?')) return; const p = terpilih.p; p.c.splice(p.c.indexOf(terpilih), 1); terpilih = p; simpan(); gambar(); }
+function catatan() { const v = prompt('Catatan / input untuk "' + terpilih.t + '" (kosongkan untuk menghapus):', terpilih.n || ''); if (v === null) return; terpilih.n = v.trim(); simpan(); gambar(); }
+function semua(fn) { (function r(n) { fn(n); n.c.forEach(r); })(pohon); }
+
+document.getElementById('bAnak').onclick = tambahAnak;
+document.getElementById('bSdr').onclick = tambahSaudara;
+document.getElementById('bUbah').onclick = () => ubah(terpilih);
+document.getElementById('bCat').onclick = catatan;
+document.getElementById('bHapus').onclick = hapus;
+document.getElementById('bBuka').onclick = () => { semua((n) => { n.k = false; }); simpan(); gambar(); };
+document.getElementById('bTutup').onclick = () => { semua((n) => { if (n.d === 1 && n.c.length) n.k = true; }); simpan(); gambar(); };
+document.getElementById('bZ1').onclick = () => { zoom = Math.max(.4, zoom - .1); gambar(); };
+document.getElementById('bZ2').onclick = () => { zoom = Math.min(1.6, zoom + .1); gambar(); };
+document.getElementById('bReset').onclick = () => { if (confirm('Kembalikan ke isi awal? Perubahan Bapak akan hilang.')) { localStorage.removeItem(KEY); muat(AWAL); } };
+document.getElementById('bEks').onclick = () => {
+  const blob = new Blob([JSON.stringify(bersih(pohon), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mindmap-alur-sistem.json'; a.click();
+};
+document.getElementById('bImp').onclick = () => document.getElementById('berkas').click();
+document.getElementById('berkas').onchange = (ev) => { const f = ev.target.files[0]; if (!f) return; f.text().then((s) => { try { muat(JSON.parse(s)); simpan(); } catch (e) { alert('Berkas tidak valid.'); } }); };
+const wr = document.getElementById('warna');
+WARNA.forEach((c, i) => { const s = document.createElement('i'); s.style.background = c; s.title = 'Warna cabang'; s.onclick = () => { if (terpilih === pohon) return; let n = terpilih; semua(() => {}); (function r(x) { x.w = i; x.c.forEach(r); })(terpilih); simpan(); gambar(); }; wr.appendChild(s); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.target.tagName === 'INPUT') return;
+  if (ev.key === 'Tab') { ev.preventDefault(); tambahAnak(); }
+  else if (ev.key === 'Enter') { ev.preventDefault(); tambahSaudara(); }
+  else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); hapus(); }
+  else if (ev.key === 'F2') { ubah(terpilih); }
+});
+muat(awal());
+let adaSimpan = false; try { adaSimpan = !!localStorage.getItem(KEY); } catch (e) {}
+if (!adaSimpan) { semua((n) => { if (n.d === 2 && n.c.length) n.k = true; }); gambar(); }
+(function () { const k = document.getElementById('kanvas'); k.scrollTop = Math.max(0, pohon.y - k.clientHeight / 2 + 20); })();
+</script>
+</body>
+</html>

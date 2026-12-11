@@ -106,7 +106,7 @@
         try {
           const hasil = await panggil('login', { pin, peran });
           if (!MODE_CONTOH && hasil.peran && hasil.peran !== peran) throw new Error('PIN ini bukan untuk halaman ini.');
-          sesi.set({ peran, pin: MODE_CONTOH ? 'contoh' : pin, nama: hasil.nama, proyek: hasil.proyek || [] });
+          sesi.set({ peran, pin: MODE_CONTOH ? 'contoh' : pin, nama: hasil.nama, bolehBuat: hasil.bolehBuat !== false, proyek: hasil.proyek || [] });
           location.hash = peran === 'direksi' ? '#/direksi' : '#/lapangan';
         } catch (err) {
           galatEl.textContent = API.pesanGalat(err);
@@ -372,7 +372,7 @@
     tampil(
       h('h1', { text: 'Ringkasan proyek' }),
       h('p', { class: 'muted kecil', text: 'Halo, ' + (s.nama || '') + '. Data diperbarui: ' + (data.diperbarui || '-') }),
-      h('button', { class: 'btn btn-sekunder', type: 'button', style: 'max-width:260px;margin-bottom:14px', onclick: () => formTambahProyekRab(), text: '+ Tambah proyek' }),
+      s.bolehBuat === false ? null : h('button', { class: 'btn btn-sekunder', type: 'button', style: 'max-width:260px;margin-bottom:14px', onclick: () => formTambahProyekRab(), text: '+ Tambah proyek' }),
       h('div', { class: 'filter' },
         h('div', { class: 'field' }, h('label', { for: 'pilih-proyek', text: 'Proyek' }), pilih),
       ),
@@ -544,7 +544,9 @@
               no: it.no, uraian: it.uraian, bobot: it.jumlah / rab.total * 100,
             })),
           });
-          pesan('ok', 'Proyek ' + hasil.id + ' ditambahkan dengan ' + hasil.items + ' item RAB.');
+          pesan('ok', 'Proyek ' + hasil.id + ' ditambahkan dengan ' + hasil.items + ' item RAB dan jadwal otomatis dari bobot.' +
+            (hasil.kurang && hasil.kurang.length ? ' Tagihan dan cetak baru bisa dipakai setelah data kontrak dilengkapi (menu Data kontrak).' : ''));
+          if (hasil.kurang && hasil.kurang.length) { location.hash = '#/kontrak/' + encodeURIComponent(hasil.id); return; }
           direksi();
         } catch (err) {
           galat.textContent = API.pesanGalat(err);
@@ -1164,9 +1166,7 @@
         : null;
 
       taruh(isi, 
-        o.kurang.length ? h('div', { class: 'banner warn', text: 'Belum bisa menghitung: ' + o.kurang.join(', ') + '.' }) : null,
-        o.kontrakBelumLengkap && o.kontrakBelumLengkap.length
-          ? h('p', { class: 'kecil muted' }, 'Data kontrak belum lengkap untuk dokumen cetak: ' + o.kontrakBelumLengkap.slice(0, 5).join(', ') + (o.kontrakBelumLengkap.length > 5 ? ', dan lainnya' : '') + '. ',
+        o.kurang.length ? h('div', { class: 'banner warn' }, 'Tagihan dan cetak belum bisa dipakai. Data belum lengkap: ' + o.kurang.join(', ') + '. ',
             h('a', { href: '#/kontrak/' + encodeURIComponent(p.id), text: 'Lengkapi data kontrak' }))
           : null,
         h('div', { class: 'kv' },
