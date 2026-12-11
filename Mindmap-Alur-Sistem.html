@@ -73,11 +73,11 @@ const AWAL = {
       { t: 'Foto sampul proyek (SAMPUL.jpg)', n: 'Belum diunggah di server uji' },
     ] },
     { t: '3. Alur mingguan', w: 2, c: [
-      { t: 'Pengingat ke pengawas (WhatsApp / salin pesan)' },
+      { t: 'Pengingat ke pengawas', c: [{ t: 'Email otomatis tiap minggu (hari dipilih, pukul 08.00) ke pengawas yang belum mengisi' }, { t: 'Tombol "Kirim email sekarang"' }, { t: 'WhatsApp / salin pesan tetap ada' }, { t: 'Butuh izin MailApp: Bapak klik Allow sekali setelah pemasangan' }] },
       { t: 'Pengawas isi progres + foto' },
       { t: 'Kirim ke PM' },
-      { t: 'Direksi lihat ringkasan' },
-      { t: 'Kunci minggu (buka kembali dengan catatan)' },
+      { t: 'Direksi lihat ringkasan', c: [{ t: 'Penanda "Terlambat: minggu X belum diisi" (hanya tanda, pengawas tetap bisa mengisi)' }] },
+      { t: 'Kunci minggu', c: [{ t: 'Hanya Project Manager yang bisa mengunci / membuka kembali (dengan catatan)' }, { t: 'Otomatis terkunci saat PM menyetujui laporan; dicabut = kembali Diajukan' }] },
       { t: 'Cetak laporan mingguan' },
     ] },
     { t: '4. Tagihan', w: 3, c: [

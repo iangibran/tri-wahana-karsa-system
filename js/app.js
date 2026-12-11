@@ -1412,7 +1412,8 @@
         taruh(hasil, 
           h('p', null, 'Status minggu ke-' + minggu.value + ': ', badgeStatus(r.status || ''), r.oleh ? h('span', { class: 'kecil muted', text: ' · ' + r.oleh + ' ' + r.waktu }) : null),
           r.catatanPm ? h('p', { class: 'kecil', text: 'Catatan PM: ' + r.catatanPm }) : null,
-          kunci
+          !r.bolehKunci ? h('p', { class: 'kecil muted', text: 'Hanya Project Manager yang bisa mengunci atau membuka kembali minggu. Minggu terkunci otomatis saat PM menyetujui laporan.' })
+          : kunci
             ? h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Buka kembali', onclick: async () => {
               const c = await dialog({ judul: 'Buka kembali minggu ' + minggu.value, pesan: 'Pengawas bisa mengubah lagi. Tulis catatan untuk pengawas (opsional).', input: 'area', ya: 'Buka kembali' });
               if (c === null) return;
@@ -1437,11 +1438,12 @@
   function gambarPengingat(wadah, pr) {
     const info = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite' });
     const daftar = pr.proyek.map((x) => {
-      const pesanTeks = (nama) => 'Halo ' + nama + ', mohon isi progres minggu ke-' + x.minggu + ' proyek ' + x.nama + '.\nBuka: ' + pr.linkForm + '\nTerima kasih.';
+      const pesanTeks = (nama) => 'Halo ' + nama + ', mohon isi progres minggu ke-' + x.minggu + ' proyek ' + x.nama + '.' + (x.tertinggal && x.tertinggal.length ? '\nMinggu yang belum terisi: ' + x.tertinggal.join(', ') + '.' : '') + '\nBuka: ' + pr.linkForm + '\nTerima kasih.';
       return h('div', { class: 'card', style: 'margin-bottom:10px' },
         h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, h('strong', { text: x.id + ' · ' + x.nama }),
           badgeStatus(x.status === 'Belum diisi' ? '' : x.status),
-          h('span', { class: 'kecil muted', text: 'Minggu ke-' + x.minggu + (x.status === 'Belum diisi' ? ' · belum diisi' : '') })),
+          h('span', { class: 'kecil muted', text: 'Minggu ke-' + x.minggu + (x.status === 'Belum diisi' ? ' · belum diisi' : '') }),
+          x.tertinggal && x.tertinggal.length ? h('span', { class: 'badge badge-merah', text: 'Terlambat: minggu ' + x.tertinggal.join(', ') + ' belum diisi' }) : null),
         x.perlu
           ? h('div', { class: 'aksi-baris', style: 'margin-top:8px' }, x.pengawas.length ? x.pengawas.map((g) => {
             const tel = noWa(g.telepon);
@@ -1452,8 +1454,25 @@
           }) : h('span', { class: 'kecil muted', text: 'Belum ada pengawas yang ditugaskan ke proyek ini.' }))
           : null);
     });
+    const hari = h('select', { 'aria-label': 'Hari pengingat otomatis' }, ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((x) => h('option', { value: x, text: x, selected: x === 'Jumat' })));
+    const infoEmail = h('p', { class: 'kecil', role: 'status', 'aria-live': 'polite', text: 'Memeriksa status email otomatis…' });
+    const aksiEmail = async (aksi, pesanOk) => {
+      try {
+        const r = await panggil('pengingatEmail', { pin: sesi.get().pin, aksi, hari: hari.value });
+        infoEmail.className = 'kecil';
+        infoEmail.textContent = pesanOk(r) + (r.aktif ? ' Pengingat otomatis aktif.' : ' Pengingat otomatis mati.');
+      } catch (err) { infoEmail.className = 'kecil pesan-galat'; infoEmail.textContent = API.pesanGalat(err); }
+    };
+    aksiEmail('status', () => 'Status diperiksa.');
     taruh(wadah, info, daftar.length ? daftar : kosong('Tidak ada proyek aktif', 'Belum ada proyek aktif untuk diingatkan.'),
-      h('p', { class: 'kecil muted', text: 'Pengingat dikirim lewat WhatsApp atau disalin manual. Isi nomor telepon di data pengguna agar tombol WhatsApp muncul.' }));
+      h('div', { class: 'card' }, h('h3', { text: 'Email pengingat' }),
+        h('p', { class: 'kecil muted', text: 'Email dikirim ke pengawas yang proyeknya belum diisi minggu ini (alamat email di data pengguna).' }),
+        h('div', { class: 'aksi-baris' },
+          h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Kirim email sekarang', onclick: () => aksiEmail('kirim', (r) => r.terkirim + ' email terkirim.') }),
+          hari, h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Aktifkan tiap minggu (08.00)', onclick: () => aksiEmail('pasang', (r) => 'Dijadwalkan tiap ' + r.hari + ' pukul 08.00.') }),
+          h('button', { class: 'btn btn-kecil btn-sekunder', type: 'button', text: 'Matikan', onclick: () => aksiEmail('lepas', () => 'Dimatikan.') })),
+        infoEmail),
+      h('p', { class: 'kecil muted', text: 'Selain email, pengingat bisa lewat WhatsApp atau disalin manual. Isi nomor telepon di data pengguna agar tombol WhatsApp muncul.' }));
   }
 
   function gambarPengaturan(wadah, pg) {
