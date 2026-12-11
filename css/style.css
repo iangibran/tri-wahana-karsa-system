@@ -538,7 +538,7 @@ tr.dk-jeda { height: 4.35mm; }
 .dk-js-baris { display: flex; border-bottom: .12mm solid #bbb; box-sizing: border-box; overflow: hidden; }
 .dk-js-grup { background: #fff; } .dk-js-gl { background: #f6b656; display: flex; gap: 4mm; align-items: center; padding-left: 2mm; font-size: 1.65mm; box-sizing: border-box; } .dk-js-gl b:first-child { width: 3.2mm; }
 .dk-js-no { border-right: .12mm solid #bbb; } .dk-js-nm { display: flex; align-items: center; padding-left: 5mm; font-size: 1.55mm; line-height: 1.1; text-transform: uppercase; box-sizing: border-box; } .dk-js-bb { font-size: 1.8mm; text-align: right; padding-right: 1.2mm; line-height: 3.7mm; }
-.dk-js-sel { border-left: .12mm solid #aaa; text-align: center; line-height: 3.7mm; font-size: 1.35mm; box-sizing: border-box; } .dk-js-isi { background: #f9d9b9; }
+.dk-js-sel { border-left: .12mm solid #aaa; text-align: center; line-height: 3.7mm; font-size: 1.35mm; box-sizing: border-box; } .dk-js-isi { background: #f9d9b9; } .dk-js-libur { background: #e3e3e3; } .dk-js-isi.dk-js-libur { background: #f3c9a0; } .dk-js-nomor .dk-js-libur { background: #c9c9c9; font-weight: 700; }
 .dk-js-rg { border-top: .12mm solid #222; } .dk-js-rgl { padding-left: 4mm; line-height: 4.2mm; font-size: 1.55mm; box-sizing: border-box; } .dk-js-rgs { text-align: center; line-height: 4.2mm; font-size: 1.5mm; border-left: .12mm solid #aaa; box-sizing: border-box; }
 .dk-dev { font-weight: 700; font-style: italic; font-size: 1.35mm !important; } .dk-dev-p { color: #1a2fd0; } .dk-dev-n { color: #d11; }
 .dk-js-kurva { position: absolute; pointer-events: none; overflow: visible; }

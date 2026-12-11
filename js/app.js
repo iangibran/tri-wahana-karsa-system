@@ -917,10 +917,11 @@
     const lebar = Math.max(wadah.clientWidth, 320) - 24;
     dok.style.zoom = String(Math.min(1, lebar / 1125));
   }
-  function halamanCetak(judulBalik, hashBalik, isi) {
+  function halamanCetak(judulBalik, hashBalik, isi, peringatan) {
     const wadah = h('div', { id: 'laporan-cetak', class: 'dk-root' }, isi);
     tampil(
       h('div', { class: 'no-print' }, kembali(hashBalik, judulBalik),
+        peringatan && peringatan.length ? h('div', { class: 'banner warn', text: 'Masih bisa dicetak, tetapi: ' + peringatan.join('; ') + '.' }) : null,
         h('button', { class: 'btn', type: 'button', text: 'Cetak / simpan PDF', onclick: () => window.print() }),
         h('p', { class: 'kecil muted', text: 'Pilih Cetak, atur kertas A4 tanpa margin dan aktifkan "Grafik latar belakang", lalu Simpan sebagai PDF.' })),
       wadah);
@@ -934,7 +935,10 @@
     try {
       const aset = await muatAsetCetak();
       const pk = await panggil('paketLaporan', { pin: s.pin, pid: pid, minggu: minggu });
-      halamanCetak('← Ringkasan', '#/direksi', window.TWK_CETAK.paketLaporan(pk, aset));
+      const peringatan = [];
+      if (!pk.proyek.foto) peringatan.push('foto sampul proyek belum diunggah (sampul akan kosong)');
+      if (pk.persetujuan && pk.persetujuan.disetujui && !aset.ttdPm) peringatan.push('berkas TTD-PM.png belum ada di Drive Template Laporan (tanda tangan PM kosong)');
+      halamanCetak('← Ringkasan', '#/direksi', window.TWK_CETAK.paketLaporan(pk, aset), peringatan);
     } catch (err) {
       galat(err, () => bukaLaporan(pid, minggu));
     }
@@ -1241,7 +1245,10 @@
     try {
       const aset = await muatAsetCetak();
       const dk = await panggil('dokumenCetak', { pin: s.pin, pid: pid, row: Number(row) });
-      halamanCetak('← Ringkasan', '#/direksi', window.TWK_CETAK.paketTagihan(dk, aset));
+      const peringatan = [];
+      if (!(dk.proyek && dk.proyek.foto) && dk.paket && dk.paket.proyek && !dk.paket.proyek.foto) peringatan.push('foto sampul proyek belum diunggah (sampul akan kosong)');
+      if (['Disetujui', 'Diajukan', 'Lunas'].indexOf(dk.dok.status) >= 0 && !aset.ttdDirektur) peringatan.push('berkas TTD-Direktur.png belum ada di Drive Template Laporan (tanda tangan Direktur kosong)');
+      halamanCetak('← Ringkasan', '#/direksi', window.TWK_CETAK.paketTagihan(dk, aset), peringatan);
     } catch (err) {
       galat(err, () => halamanTagihan(pid, row));
     }

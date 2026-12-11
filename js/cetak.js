@@ -387,6 +387,8 @@
     const bulanSpan = [];
     j.minggu.forEach((m) => { const l = bulanSpan[bulanSpan.length - 1]; if (l && l.bulan === m.bulan) l.n++; else bulanSpan.push({ bulan: m.bulan, n: 1 }); });
     const kol = (mm) => 'width:' + mm + 'mm';
+    const libur = {};
+    (j.libur || []).forEach((m) => { libur[m] = true; });
     const kepalaBaris = h('div', { class: 'dk-js-kepala' },
       h('div', { class: 'dk-js-hd dk-js-no', style: kol(LNO) + ';height:' + (tBulan + tRange + tNomor) + 'mm', text: 'NO.' }),
       h('div', { class: 'dk-js-hd dk-js-ur', style: kol(LUR) + ';height:' + (tBulan + tRange + tNomor) + 'mm', text: 'URAIAN PEKERJAAN' }),
@@ -394,7 +396,7 @@
       h('div', { class: 'dk-js-mgg', style: 'width:' + (lebarMgg * n) + 'mm' },
         h('div', { class: 'dk-js-bulan', style: 'height:' + tBulan + 'mm' }, bulanSpan.map((b) => h('div', { style: 'width:' + (b.n * lebarMgg) + 'mm', text: b.bulan }))),
         h('div', { class: 'dk-js-range', style: 'height:' + tRange + 'mm' }, j.minggu.map((m) => h('div', { style: 'width:' + lebarMgg + 'mm', text: m.a + ' - ' + m.b }))),
-        h('div', { class: 'dk-js-nomor', style: 'height:' + tNomor + 'mm' }, j.minggu.map((m) => h('div', { style: 'width:' + lebarMgg + 'mm', text: String(m.n) })))));
+        h('div', { class: 'dk-js-nomor', style: 'height:' + tNomor + 'mm' }, j.minggu.map((m) => h('div', { class: libur[m.n] ? 'dk-js-libur' : '', style: 'width:' + lebarMgg + 'mm', text: String(m.n) })))));
     const baris = [];
     let nBaris = 0;
     j.bagian.forEach((g) => {
@@ -405,7 +407,7 @@
       g.baris.forEach((s) => {
         baris.push(h('div', { class: 'dk-js-baris', style: 'height:' + tBaris + 'mm' },
           h('div', { class: 'dk-js-no', style: kol(LNO) }), h('div', { class: 'dk-js-nm', style: kol(LUR), text: s.nama }), h('div', { class: 'dk-js-bb', style: kol(LBOB), text: bobot4(s.bobot) }),
-          s.sel.map((v) => h('div', { class: 'dk-js-sel' + (v ? ' dk-js-isi' : ''), style: 'width:' + lebarMgg + 'mm', text: v ? koma(v, 2) : '' }))));
+          s.sel.map((v, i) => h('div', { class: 'dk-js-sel' + (v ? ' dk-js-isi' : '') + (libur[i + 1] ? ' dk-js-libur' : ''), style: 'width:' + lebarMgg + 'mm', text: v ? koma(v, 2) : '' }))));
         nBaris++;
       });
     });
@@ -563,7 +565,7 @@
     hal.push(jadwal(pk, aset));
     dokumentasi(pk).forEach((x) => hal.push(x));
     pk.halaman.forEach((bab) => {
-      hal.push(sampulBab('Bobot Pekerjaan', bab.judul, pr));
+      hal.push(sampulBab('Bobot Pekerjaan', bab.sampul || bab.judul, pr));
       uraianBab(bab, pk).forEach((x) => hal.push(x));
     });
     return hal;
