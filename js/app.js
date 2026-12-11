@@ -1218,10 +1218,12 @@
           if (ya) jalankan('dokumenLunas', { row: d.row, batal: true }, 'Status lunas dibatalkan.', t);
         }));
       }
-      if (['Dibuat', 'Disetujui', 'Ditolak'].indexOf(d.status) >= 0 && dok.bolehBuat) {
+      if (['Dibuat', 'Disetujui', 'Ditolak', 'Diajukan', 'Lunas'].indexOf(d.status) >= 0 && dok.bolehBuat) {
         a.push(tombol('Batalkan', async (t) => {
-          const ya = await dialog({ judul: 'Batalkan dokumen ' + d.no + '?', pesan: 'Dokumen berstatus Batal tidak dihitung dan nomornya tidak dipakai lagi.', ya: 'Batalkan dokumen' });
-          if (ya) jalankan('dokumenStatus', { row: d.row, status: 'Batal' }, 'Dokumen dibatalkan.', t);
+          const sudahMasuk = d.status === 'Diajukan' || d.status === 'Lunas';
+          const alasan = await dialog({ judul: 'Batalkan dokumen ' + d.no + '?', pesan: 'Dokumen berstatus Batal tidak dihitung dan nomornya tidak dipakai lagi.' + (sudahMasuk ? ' Tagihan ini juga ditarik dari catatan sudah ditagih' + (d.status === 'Lunas' ? ' dan pembayarannya dihapus' : '') + '.' : '') + ' Tulis alasan pembatalan.', input: 'area', ya: 'Batalkan dokumen' });
+          if (alasan) jalankan('dokumenStatus', { row: d.row, status: 'Batal', alasan: alasan }, 'Dokumen dibatalkan.', t);
+          else if (alasan === '') { info.className = 'kecil pesan-galat'; info.textContent = 'Alasan pembatalan wajib diisi.'; }
         }));
       }
       return h('div', { class: 'aksi-baris' }, a);
