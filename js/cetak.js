@@ -100,7 +100,7 @@
       h('div', { class: 'dk-wm', style: 'left:108mm;top:218mm;width:118mm' }, svgDari(LOGO_MARK)),
       h('div', { class: 'dk-pil' }, h('div', { class: 'dk-pil-a', text: 'PT. TRI WAHANA KARSA' }), h('div', { class: 'dk-pil-b', text: 'GENERAL CONTRACTOR' })),
       h('div', { class: 'dk-sampul-foto' }, foto(pr.foto, 'dk-sampul-img')),
-      h('div', { class: 'dk-sampul-takik' }, h('div', { class: 'dk-sampul-atas', text: judulAtas }), h('div', { class: 'dk-sampul-bawah', text: judulBawah })),
+      h('div', { class: 'dk-sampul-takik', style: 'width:' + (String(judulBawah).toUpperCase() === 'PEMBAYARAN' ? 101.5 : 82.6) + 'mm' }, h('div', { class: 'dk-sampul-atas', text: judulAtas }), h('div', { class: 'dk-sampul-bawah', text: judulBawah })),
       h('div', { class: 'dk-sampul-nama' }, h('div', { text: pr.sampul1 || 'PEKERJAAN PEMBANGUNAN' }), h('div', { text: pr.sampul2 || String(pr.nama || '').toUpperCase() })),
       h('div', { class: 'dk-sampul-alamat' }, (pr.alamat || []).map((x) => h('div', { text: x }))),
       h('div', { class: 'dk-sampul-bawah-kiri' }, h('div', { class: 'dk-b', text: bawahKiri1 }), h('div', { text: bawahKiri2 })));
@@ -150,7 +150,7 @@
       A({ tengah: 166.8, lebar: 70, y: 204.4 }, '( ' + String(k.direktur).toUpperCase() + ' )', 'dk-s4 dk-b'),
       A({ tengah: 166.8, lebar: 70, y: 209.2 }, k.jabatanDirektur, 'dk-s4'),
       statusCap(d),
-    ], { lebarLogo: 85 });
+    ], { lebarLogo: 85, kelas: 'dk-p-inv' });
   }
 
   function statusCap(d) {
@@ -233,7 +233,7 @@
       sel('Diperiksa', k.periksaInstansi, k.periksaNama, k.periksaJabatan, '', 63),
       sel('Diajukan', 'PT. TRI WAHANA KARSA', k.direkturSert, k.jabatanDirektur, dk.ttd, 55.8)));
     isi.push(statusCap(d));
-    return halaman(isi, { lebarLogo: 85 });
+    return halaman(isi, { lebarLogo: 85, kelas: 'dk-p-sert' });
   }
 
   function beritaAcara(dk) {
@@ -273,7 +273,7 @@
         A({ tengah: 108.2, lebar: 80, y: 234.8 }, k.mengetahuiJabatan, 'dk-s4'),
       ] : null,
       statusCap(d),
-    ], { lebarLogo: 85 });
+    ], { lebarLogo: 85, kelas: 'dk-p-ba' });
   }
 
   function beritaAcaraSerahTerima(dk) {
@@ -481,7 +481,7 @@
         A({ x: 13.4, y: 46.2 }, 'LOKASI', 'dk-meta'), A({ x: 34.4, y: 46.2 }, ': ' + pr.lokasi, 'dk-meta'),
         A({ x: 13.4, y: 50.3 }, 'PERIODE', 'dk-meta'), A({ x: 34.4, y: 50.3 }, ': ' + pk.periode, 'dk-meta'),
         grid,
-      ], { lebarLogo: 94, logoKiri: 8, logoAtas: 8 }));
+      ], { lebarLogo: 94, logoKiri: 8, logoAtas: 8, kelas: 'dk-p-dok' }));
     }
     return hasil;
   }
@@ -534,7 +534,7 @@
         isiHal.push(b.node); sisa -= b.tinggi; i++;
       }
       const meta = pertama ? [
-        A({ x: 4.8, y: 43.5 }, 'URAIAN BOBOT PEKERJAAN', 'dk-judul-rk dk-judul-dok'),
+        A({ x: 4.8, y: 43.5 }, 'URAIAN BOBOT PEKERJAAN', 'dk-judul-rk dk-judul-ur'),
         metaBaris('PEKERJAAN', bab.judul, 51.3, 5.7, 28), metaBaris('LOKASI', pr.lokasi, 56.2, 5.7, 28), metaBaris('PERIODE', pk.periode, 60.5, 5.7, 28),
         h('div', { class: 'dk-minggu', style: 'left:156.5mm;top:58mm;width:48.3mm' }, 'MINGGU : ' + pk.romawi),
       ] : null;
