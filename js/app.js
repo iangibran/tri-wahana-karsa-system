@@ -1443,7 +1443,7 @@
         h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, h('strong', { text: x.id + ' · ' + x.nama }),
           badgeStatus(x.status === 'Belum diisi' ? '' : x.status),
           h('span', { class: 'kecil muted', text: 'Minggu ke-' + x.minggu + (x.status === 'Belum diisi' ? ' · belum diisi' : '') }),
-          x.tertinggal && x.tertinggal.length ? h('span', { class: 'badge badge-merah', text: 'Terlambat: minggu ' + x.tertinggal.join(', ') + ' belum diisi' }) : null),
+          x.tertinggal && x.tertinggal.length ? h('span', { class: 'badge kosong', text: 'Terlambat: minggu ' + x.tertinggal.join(', ') + ' belum diisi' }) : null),
         x.perlu
           ? h('div', { class: 'aksi-baris', style: 'margin-top:8px' }, x.pengawas.length ? x.pengawas.map((g) => {
             const tel = noWa(g.telepon);
