@@ -328,7 +328,7 @@
     const T_RB = 7.0, T_RR = 4.65, T_RT = 0.5, T_TOTAL = 10.2, T_TTD = 47, T_KEP = 13.5;
     const blok = [];
     pk.rekap.forEach((b) => {
-      blok.push({ t: T_RB, node: h('div', { class: 'dk-rk-band' }, h('div', { class: 'dk-rk-band-no', text: b.no }), h('div', { class: 'dk-rk-band-nm', text: b.nama })) });
+      blok.push({ t: T_RB, jenis: 'band', node: h('div', { class: 'dk-rk-band' }, h('div', { class: 'dk-rk-band-no', text: b.no }), h('div', { class: 'dk-rk-band-nm', text: b.nama })) });
       b.subs.forEach((s) => blok.push({ t: T_RR, node: h('div', { class: 'dk-rk-baris' },
         h('div', { class: 'dk-rk-c1' }), h('div', { class: 'dk-rk-c2', text: s.nama }),
         h('div', { class: 'dk-rk-v', text: bobot4(s.bobot) }), h('div', { class: 'dk-rk-v', text: bobot4(s.lalu) }), h('div', { class: 'dk-rk-v', text: bobot4(s.ini) }), h('div', { class: 'dk-rk-v', text: bobot4(s.sd) })) }));
@@ -343,11 +343,23 @@
       h('div', { class: 'dk-b', text: pk.namaPm || '' }), h('div', { text: 'Project Manager' }));
     const hasil = [];
     let i = 0, pertama = true;
+    const KAP_LANJUT = 272 - 13.6 - T_KEP;               // kapasitas halaman lanjutan
+    const BUTUH_AKHIR = T_TOTAL + 1 + T_TTD;              // total + tanda tangan harus ikut di halaman terakhir
+    const tinggiDari = (a) => { let x = 0; for (let k = a; k < blok.length; k++) x += blok[k].t; return x; };
     while (true) {
       const atas = pertama ? 60.4 : 13.6;
       let sisa = 272 - atas - T_KEP;
       const isi = [];
-      while (i < blok.length && blok[i].t <= sisa) { isi.push(blok[i].node); sisa -= blok[i].t; i++; }
+      // sisa baris muat di halaman ini tetapi total + tanda tangan tidak: tarik beberapa baris ke halaman berikutnya
+      let batas = blok.length;
+      const sisaBlok = tinggiDari(i);
+      if (sisaBlok <= sisa && sisaBlok + BUTUH_AKHIR > sisa) {
+        let sb = blok.length, tarik = 0;
+        while (sb > i + 1 && tarik < 14) { sb--; tarik += blok[sb].t; }   // tarik secukupnya (sekitar 3 baris) agar tanda tangan ditemani isi tabel
+        while (sb > i + 1 && blok[sb - 1].jenis === 'band') sb--;       // judul bagian tidak boleh sendirian di bawah halaman
+        batas = sb;
+      }
+      while (i < batas && blok[i].t <= sisa) { isi.push(blok[i].node); sisa -= blok[i].t; i++; }
       const habis = i >= blok.length;
       const muatTotal = habis && sisa >= T_TOTAL + 1;
       const muatTtd = muatTotal && sisa >= T_TOTAL + 1 + T_TTD;
@@ -380,8 +392,15 @@
     const n = j.minggu.length;
     const X0 = 5.4, LNO = 5.2, LUR = 44.8, LBOB = 9.2;
     const lebarTotal = 286, lebarMgg = (lebarTotal - LNO - LUR - LBOB) / n;
-    const tBulan = 3.3, tRange = 2.5, tNomor = 1.9, tBaris = 3.7, tGrup = 3.7, tRingkas = 4.2;
+    const tBulan = 3.3, tRange = 2.5, tNomor = 1.9, tBaris0 = 3.7, tGrup0 = 3.7, tRingkas = 4.2;
     const atasTabel = 38.4;
+    // tinggi baris dikecilkan bila baris banyak, supaya tanda tangan PM (di bawah tabel) tidak keluar dari halaman atau menimpa footer
+    const T_TTD_JS = 28, Y_MAKS = 187;
+    const nGrupJs = j.bagian.length, nBarisJs = j.bagian.reduce((a, g) => a + g.baris.length, 0);
+    const tersediaJs = Y_MAKS - T_TTD_JS - 6 - tRingkas * 5 - (atasTabel + tBulan + tRange + tNomor);
+    const perluJs = nGrupJs * tGrup0 + nBarisJs * tBaris0;
+    const skalaJs = perluJs > 0 ? Math.min(1, Math.max(0.45, tersediaJs / perluJs)) : 1;
+    const tBaris = Math.round(tBaris0 * skalaJs * 1000) / 1000, tGrup = Math.round(tGrup0 * skalaJs * 1000) / 1000;
     const yBody = atasTabel + tBulan + tRange + tNomor + 0.6;
     // kepala bulan
     const bulanSpan = [];
@@ -407,7 +426,7 @@
       g.baris.forEach((s) => {
         baris.push(h('div', { class: 'dk-js-baris', style: 'height:' + tBaris + 'mm' },
           h('div', { class: 'dk-js-no', style: kol(LNO) }), h('div', { class: 'dk-js-nm', style: kol(LUR), text: s.nama }), h('div', { class: 'dk-js-bb', style: kol(LBOB), text: bobot4(s.bobot) }),
-          s.sel.map((v, i) => h('div', { class: 'dk-js-sel' + (v ? ' dk-js-isi' : '') + (libur[i + 1] ? ' dk-js-libur' : ''), style: 'width:' + lebarMgg + 'mm', text: v ? koma(v, 2) : '' }))));
+          s.sel.map((v, i) => h('div', { class: 'dk-js-sel' + (v ? ' dk-js-isi' : '') + (libur[i + 1] ? ' dk-js-libur' : ''), style: 'width:' + lebarMgg + 'mm;line-height:' + tBaris + 'mm', text: v ? koma(v, 2) : '' }))));
         nBaris++;
       });
     });

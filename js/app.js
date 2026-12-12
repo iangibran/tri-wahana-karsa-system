@@ -843,12 +843,18 @@
     const tombol = h('button', { class: 'btn', type: 'button', text: 'Unggah foto' });
     let kolomKet = [];
     berkas.addEventListener('change', () => {
-      kolomKet = Array.from(berkas.files || []).map((f, i) => h('input', { type: 'text', maxlength: '120', placeholder: 'Keterangan foto ' + (i + 1) + ', mis. Pek. Cat Eksterior', 'aria-label': 'Keterangan ' + f.name }));
+      kolomKet = Array.from(berkas.files || []).map((f, i) => h('input', { type: 'text', maxlength: '120', placeholder: 'Keterangan foto ' + (i + 1) + ' (wajib), mis. Pek. Cat Eksterior', required: 'required', 'aria-label': 'Keterangan ' + f.name }));
       daftarKet.replaceChildren(...kolomKet.map((k, i) => h('div', { class: 'field', style: 'margin:6px 0' }, h('label', { class: 'kecil muted', text: berkas.files[i].name }), k)));
     });
     tombol.addEventListener('click', async () => {
       const daftar = Array.from(berkas.files || []);
       if (!daftar.length) { status.textContent = 'Pilih foto dulu.'; return; }
+      const kosong = daftar.findIndex((f, i) => !(kolomKet[i] && kolomKet[i].value.trim()));
+      if (kosong >= 0) {
+        status.textContent = 'Keterangan foto wajib diisi untuk setiap foto (foto ' + (kosong + 1) + ' belum).';
+        if (kolomKet[kosong]) kolomKet[kosong].focus();
+        return;
+      }
       tombol.disabled = true;
       let sukses = 0;
       try {
@@ -869,9 +875,44 @@
       }
     });
     return h('div', { class: 'card', style: 'margin-top:12px' },
-      h('p', { class: 'kecil muted', text: 'Dokumentasi foto mingguan. Foto dikecilkan otomatis. Keterangan tampil di bawah foto pada laporan.' }),
+      h('p', { class: 'kecil muted', text: 'Dokumentasi foto mingguan. Foto dikecilkan otomatis. Keterangan wajib diisi dan tampil di bawah foto pada laporan.' }),
       h('div', { class: 'field' }, h('label', { text: 'Minggu' }), minggu),
-      berkas, daftarKet, h('div', { style: 'margin-top:8px' }, tombol), status);
+      berkas, daftarKet, h('div', { style: 'margin-top:8px' }, tombol), status,
+      panelKetFoto(p, minggu));
+  }
+
+  /** Melengkapi atau mengubah keterangan foto yang sudah diunggah untuk satu minggu. */
+  function panelKetFoto(p, minggu) {
+    const isi = h('div');
+    const status = h('p', { class: 'kecil', 'aria-live': 'polite' });
+    const buka = h('button', { class: 'btn btn-sekunder', type: 'button', text: 'Lengkapi keterangan foto yang sudah ada' });
+    let kolom = [];
+    buka.addEventListener('click', async () => {
+      buka.disabled = true;
+      status.textContent = 'Memuat foto…';
+      try {
+        const daftar = await panggil('fotoKetDaftar', { pin: sesi.get().pin, pid: p.id, minggu: Number(minggu.value) });
+        kolom = daftar.map((f) => ({ id: f.id, awal: f.ket || '', input: h('input', { type: 'text', maxlength: '200', value: f.ket || '', placeholder: 'Keterangan (wajib)', 'aria-label': 'Keterangan ' + f.nama }) }));
+        const kurang = daftar.filter((f) => !String(f.ket || '').trim()).length;
+        status.textContent = daftar.length ? (daftar.length + ' foto minggu ' + minggu.value + (kurang ? ', ' + kurang + ' belum ada keterangan.' : ', semua sudah ada keterangan.')) : 'Belum ada foto untuk minggu ini.';
+        const simpan = h('button', { class: 'btn', type: 'button', text: 'Simpan keterangan' });
+        simpan.addEventListener('click', async () => {
+          const ubah = kolom.filter((k) => k.input.value.trim() && k.input.value.trim() !== k.awal).map((k) => ({ id: k.id, ket: k.input.value.trim() }));
+          if (!ubah.length) { status.textContent = 'Tidak ada keterangan yang berubah.'; return; }
+          simpan.disabled = true;
+          try {
+            const r = await panggil('fotoKetSimpan', { pin: sesi.get().pin, pid: p.id, minggu: Number(minggu.value), item: ubah });
+            kolom.forEach((k) => { if (k.input.value.trim()) k.awal = k.input.value.trim(); });
+            const sisa = kolom.filter((k) => !k.input.value.trim()).length;
+            status.textContent = r.disimpan + ' keterangan disimpan.' + (sisa ? ' ' + sisa + ' foto masih kosong.' : '');
+          } catch (err) { status.textContent = API.pesanGalat(err); } finally { simpan.disabled = false; }
+        });
+        isi.replaceChildren(...daftar.map((f, i) => h('div', { style: 'display:flex;gap:10px;align-items:center;margin:8px 0' },
+          h('img', { src: f.src, alt: '', style: 'width:96px;height:72px;object-fit:cover;border-radius:6px;flex:none' }),
+          h('div', { style: 'flex:1' }, h('div', { class: 'kecil muted', text: f.nama }), kolom[i].input))), daftar.length ? simpan : '');
+      } catch (err) { status.textContent = API.pesanGalat(err); } finally { buka.disabled = false; }
+    });
+    return h('div', { style: 'margin-top:14px;border-top:1px solid #ddd;padding-top:10px' }, buka, status, isi);
   }
 
   /** Foto sampul proyek (render atau foto bangunan) untuk sampul laporan dan penagihan. */
