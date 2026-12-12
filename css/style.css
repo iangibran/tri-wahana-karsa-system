@@ -542,6 +542,8 @@ tr.dk-jeda { height: 4.35mm; }
 .dk-js-rg { border-top: .12mm solid #222; } .dk-js-rgl { padding-left: 4mm; line-height: 4.2mm; font-size: 1.55mm; box-sizing: border-box; } .dk-js-rgs { text-align: center; line-height: 4.2mm; font-size: 1.5mm; border-left: .12mm solid #aaa; box-sizing: border-box; }
 .dk-dev { font-weight: 700; font-style: italic; font-size: 1.35mm !important; } .dk-dev-p { color: #1a2fd0; } .dk-dev-n { color: #d11; }
 .dk-js-kurva { position: absolute; pointer-events: none; overflow: visible; }
+.dk-js-lbl-libur { position: absolute; display: flex; align-items: center; justify-content: center; background: #e3e3e3; border-left: .12mm solid #aaa; border-right: .12mm solid #aaa; box-sizing: border-box; overflow: hidden; }
+.dk-js-lbl-libur span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: 1.5mm; font-weight: 700; letter-spacing: .15mm; color: #333; }
 .dk-js-ttd { position: absolute; text-align: center; font-size: 1.6mm; line-height: 3mm; } .dk-js-ttd img { width: 34mm; display: block; margin: 0 auto; }
 
 /* dokumentasi */

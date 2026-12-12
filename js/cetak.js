@@ -457,6 +457,14 @@
     const kurva = svgDari('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + lebarArea.toFixed(2) + ' ' + tinggi.toFixed(2) + '" width="' + lebarArea + 'mm" height="' + tinggi + 'mm">'
       + garis(titik(j.realSd, j.mingguLaporan), WARNA.navy, 'realisasi') + garis(titik(j.rencanaSd, n), WARNA.oranyeTua, 'rencana') + '</svg>', 'dk-js-kurva');
     kurva.setAttribute('style', 'left:' + (LNO + LUR + LBOB) + 'mm;top:0;width:' + lebarArea + 'mm;height:' + tinggi + 'mm');
+    // keterangan hari raya: kotak abu memanjang di kolom minggu libur, teks tegak seperti contoh ("LIBUR HARI RAYA IDUL FITRI")
+    const liburNama = j.liburNama || {};
+    Object.keys(liburNama).forEach((k) => {
+      const no = Number(k);
+      if (!(no >= 1 && no <= n) || !String(liburNama[k] || '').trim()) return;
+      body.appendChild(h('div', { class: 'dk-js-lbl-libur', style: 'left:' + (LNO + LUR + LBOB + (no - 1) * lebarMgg) + 'mm;top:0;width:' + lebarMgg + 'mm;height:' + tinggi + 'mm' },
+        h('span', { text: 'LIBUR HARI RAYA ' + String(liburNama[k]).trim().toUpperCase() })));
+    });
     body.appendChild(kurva);
     const dev = j.deviasi.map((v) => (v == null ? null : v));
     const isi = [
